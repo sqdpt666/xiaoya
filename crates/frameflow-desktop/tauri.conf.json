@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "小芽",
+  "version": "0.1.1",
+  "identifier": "com.frameflow.desktop",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+        {
+          "label": "main",
+          "title": "小芽 · 视频创作",
+          "backgroundColor": "#f4f0e8",
+          "width": 1440,
+        "height": 900,
+        "minWidth": 1080,
+        "minHeight": 700,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "resources": {
+      "resources/third-party/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt",
+      "resources/third-party/LICENSE": "LICENSE",
+      "resources/third-party/licenses": "licenses"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3MzQzQTJCQjQ2QTY2ODUKUldTRlptcTBLem8wSjdCa1FqS3J5THpBamFKMXEvVS92QzVsUjdZTGlGeFUyT1JqUlNGRUY4dDQK",
+      "endpoints": [
+        "https://github.com/sqdpt666/xiaoya/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

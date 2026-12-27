@@ -1,0 +1,72 @@
+/* The monitor is the containing block; changing the card width scales both
+   the feed chrome and its percentage-based layout guides with the picture. */
+.dy-viewer { color: #f8f4ee; font-size: 12px; }
+.dy-viewer .viewer-stage { isolation: isolate; }
+.dy-viewer .viewer-stage video:not([controls]) { cursor: pointer; }
+/* A cover is not a platform-rendered feed frame. While the simulator is on,
+   hide its baked lettering instead of stacking two sets of text in the same
+   area. The real poster remains available with the preview off. */
+.dy-viewer.is-overlay .viewer-stage .cover-copy,
+.dy-viewer.is-overlay .viewer-stage .cover-note,
+.dy-viewer.is-overlay .viewer-stage .cover-glow { visibility: hidden; }
+/* A cover poster also has baked type. Wait for the first real movie frame
+   before stacking the simulated feed over it; the report says to press play. */
+.dy-viewer.is-overlay.is-waiting-frame .viewer-stage video { visibility: hidden; }
+.dy-overlay {
+  position: absolute; inset: 0; margin: auto; z-index: 4;
+  container-type: size; overflow: hidden; user-select: none; pointer-events: none;
+  color: white; font-weight: 500; text-shadow: 0 1px 4px #0009;
+  line-height: 1.35; background: linear-gradient(#0006, transparent 11%, transparent 71%, #0009);
+}
+.dy-overlay > * { --u: min(1cqw, .5625cqh); }
+.dy-zone, .dy-safe { position: absolute; }
+.dy-zone { background: repeating-linear-gradient(-45deg, #ff79542b 0 1px, #ff795414 1px 6px); }
+.dy-safe { border: 1px dashed #88ebcdbd; border-radius: calc(2 * var(--u)); }
+.dy-safe-label { position: absolute; left: 6px; top: 5px; padding: 1px 5px; border-radius: 4px; background: #102f34d9; color: #c8f8e6; font-size: calc(2.9 * var(--u)); font-weight: 700; letter-spacing: .02em; line-height: 1.45; white-space: nowrap; text-shadow: none; }
+.dy-head, .dy-nav, .dy-rail, .dy-copy { position: absolute; }
+.dy-head, .dy-nav { left: 0; right: 0; display: flex; align-items: center; justify-content: space-evenly; color: #ffffffbf; }
+.dy-head { top: 0; height: 10%; font-size: calc(4.6 * var(--u)); }
+.dy-head .icon { width: calc(7 * var(--u)); height: calc(7 * var(--u)); color: white; stroke-width: 2.6; }
+.dy-head b, .dy-nav b { color: white; }
+.dy-head b { position: relative; font-size: 1.12em; }
+.dy-head b::after { content: ""; position: absolute; inset: auto 20% -.28em; height: 2px; background: white; border-radius: 2px; }
+.dy-rail { right: 0; width: 18%; top: 39%; bottom: 7%; display: flex; flex-direction: column; align-items: center; justify-content: space-around; }
+.dy-rail > span { display: grid; place-items: center; font-size: calc(3.15 * var(--u)); font-weight: 600; }
+.dy-rail > span svg { width: calc(9.8 * var(--u)); height: calc(9.8 * var(--u)); fill: currentColor; filter: drop-shadow(0 1px 3px #0004); }
+.dy-avatar, .dy-disc, .dy-avatar span { display: grid; place-items: center; border-radius: 50%; }
+.dy-avatar { position: relative; width: calc(12 * var(--u)); aspect-ratio: 1; background: #1a3346; border: 1.5px solid white; margin-bottom: calc(2 * var(--u)); }
+.dy-avatar .icon { width: 80%; height: 80%; }
+.dy-avatar span { position: absolute; bottom: -24%; width: 52%; aspect-ratio: 1; background: #fe2c55; }
+.dy-avatar span .icon { stroke-width: 3; }
+.dy-disc { width: calc(11.5 * var(--u)); aspect-ratio: 1; background: repeating-radial-gradient(#19191a 0 1px, #313134 1px 2px); }
+.dy-disc .icon { width: 55%; height: 55%; }
+.dy-copy { bottom: 8%; left: 4.5%; width: 76%; font-size: calc(3.65 * var(--u)); }
+.dy-copy > *, .dy-music span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dy-copy > b { font-size: 1.12em; margin-bottom: .18em; }
+.dy-copy-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
+.dy-copy-text > span { white-space: normal; }
+.dy-tags { color: #ffe9ad; }
+.dy-copy .dy-music { display: flex; align-items: center; gap: .4em; font-size: .9em; margin-top: .25em; }
+.dy-music .icon { width: 1em; height: 1em; }
+.dy-progress { position: absolute; bottom: 7%; left: 0; width: 0; height: 2px; background: #fffc; }
+.dy-nav { bottom: 0; height: 7%; font-size: calc(3.7 * var(--u)); border-top: 1px solid #ffffff40; background: #101013ee; }
+.dy-nav .icon { width: calc(10 * var(--u)); height: calc(7 * var(--u)); color: white; border: 2px solid white; border-radius: calc(1.8 * var(--u)); stroke-width: 3; }
+.dy-toggle, .dy-controls, .dy-key, .dy-key span { display: flex; align-items: center; }
+.dy-toggle, .dy-controls button { cursor: pointer; background: none; border: 0; }
+.dy-toggle { width: 100%; padding: 9px; margin-top: 9px; gap: 6px; font-weight: 600; border-radius: 8px; background: #ffffff0d; }
+.dy-toggle:hover, .dy-controls button:hover { background: #ffffff18; }
+.dy-toggle .icon { color: #f5a38b; width: 16px; height: 16px; }
+.dy-switch { display: block; margin-left: auto; width: 29px; height: 17px; padding: 3px; border-radius: 20px; background: #ffffff45; }
+.dy-switch::before { display: block; content: ""; width: 11px; height: 11px; border-radius: 50%; background: white; }
+.dy-toggle[aria-pressed="true"] .dy-switch { background: #65d9b0; }
+.dy-toggle[aria-pressed="true"] .dy-switch::before { transform: translateX(12px); background: #102334; }
+.dy-controls { margin-top: 5px; gap: 5px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.dy-controls button { flex: none; padding: 7px 5px; border-radius: 5px; }
+.dy-controls input { margin: 0; min-width: 0; flex: 1; accent-color: #ffab94; }
+.dy-report { padding: 9px 4px; font-size: 11px; line-height: 1.55; color: #eef6ffe0; border-bottom: 1px solid #ffffff1c; }
+.dy-key { gap: 6px 14px; margin-bottom: 4px; flex-wrap: wrap; }
+.dy-key span { gap: 5px; white-space: nowrap; }
+.dy-key span::before { content: ""; width: 11px; height: 11px; border-radius: 2px; background: #ff836556; border: 1px solid #f9a98d; }
+.dy-key span + span::before { background: transparent; border: 1px dashed #88ebcd; }
+.dy-report ul { color: #ffc6ad; overflow-wrap: anywhere; margin-top: 5px; max-height: 90px; overflow-y: auto; }
+@media (max-height: 910px) { .viewer-card:has(.dy-toggle[aria-pressed="true"]) { position: static; } }

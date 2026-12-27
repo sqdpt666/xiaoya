@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "retrieved_at_utc": "2026-12-26T18:56:17.530915+00:00",
+  "note": "Supplemental license texts for crates whose packages declared a license but shipped no license-like file. Each file is copied byte-for-byte; sources are recorded below. These are supplements, not claimed to be files from the crate package itself.",
+  "files": [
+    {
+      "file": "alloc-stdlib-0.3.0__LICENSE",
+      "sha256": "4d7b6b5698039ac38a4f537c1075a9500afe2986c8be8f794a8c20c6ac72f778",
+      "bytes": 1495,
+      "source": "https://api.github.com/repos/dropbox/rust-alloc-no-stdlib/license",
+      "note": "GitHub license API (BSD-3-Clause, Dropbox copyright); crate package had no license-like file"
+    },
+    {
+      "file": "selectors-0.41.0__LICENSE",
+      "sha256": "408715d4dfc11adb9c90fac056d49c8098c77e2fa31f14777bf72fa9251f7ef7",
+      "bytes": 16023,
+      "source": "https://api.github.com/repos/servo/servo/license",
+      "note": "GitHub license API for Servo repository (MPL-2.0 standard text); crate metadata repository servo/stylo returned 404; crate package had no license-like file"
+    },
+    {
+      "file": "tauri-plugin-2.8.1__LICENSE_MIT",
+      "sha256": "9dd42ea92cff2ede5cd477cbfcce051b2d0115c0ac7f368ee88cb545055dff1d",
+      "bytes": 1090,
+      "source": "local cargo registry tauri-2.13.1/LICENSE-MIT (same Tauri upstream workspace)",
+      "note": "same upstream Tauri project; tauri-plugin 2.8.1 crate package omitted license-like files"
+    },
+    {
+      "file": "tauri-plugin-2.8.1__LICENSE_APACHE-2.0",
+      "sha256": "eb3d7b5485466acbd81f2b496f595ab637d2792e268206b27d99e793bdb67549",
+      "bytes": 10351,
+      "source": "https://api.github.com/repos/tauri-apps/tauri/license",
+      "note": "GitHub license API for Tauri upstream (LICENSE-APACHE-2.0); crate package omitted license-like files"
+    },
+    {
+      "file": "webview2-com-0.39.1__LICENSE",
+      "sha256": "f34335e76fc91c0a3ba822e79d136856235694702d4e35b7800c9a091784122d",
+      "bytes": 1088,
+      "source": "https://api.github.com/repos/wravery/webview2-rs/license",
+      "note": "GitHub license API (MIT); crate package omitted license-like file"
+    },
+    {
+      "file": "webview2-com-macros-0.8.1__LICENSE",
+      "sha256": "f34335e76fc91c0a3ba822e79d136856235694702d4e35b7800c9a091784122d",
+      "bytes": 1088,
+      "source": "https://api.github.com/repos/wravery/webview2-rs/license",
+      "note": "same upstream wravery/webview2-rs MIT license; crate package omitted license-like file"
+    },
+    {
+      "file": "webview2-com-sys-0.39.1__LICENSE",
+      "sha256": "f34335e76fc91c0a3ba822e79d136856235694702d4e35b7800c9a091784122d",
+      "bytes": 1088,
+      "source": "https://api.github.com/repos/wravery/webview2-rs/license",
+      "note": "same upstream wravery/webview2-rs MIT license; crate package omitted license-like file"
+    }
+  ]
+}

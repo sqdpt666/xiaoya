@@ -1,0 +1,47 @@
+/* Project crew board. Calm cards, one clear next action. */
+.team-panel { border: 1px solid var(--line); background: var(--card); border-radius: var(--radius-lg); padding: 22px 24px; display: grid; gap: 16px; }
+.team-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.team-title { margin: 4px 0 0; font-family: var(--font-display); font-size: 19px; font-weight: 500; letter-spacing: -.01em; }
+.team-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: var(--sage-soft); color: var(--sage-deep); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.team-badge .icon { width: 13px; height: 13px; }
+.team-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.team-member { display: flex; gap: 11px; padding: 12px 13px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card-soft); min-width: 0; }
+.team-member.is-ready { border-color: rgba(200, 75, 48, .42); background: var(--coral-tint); }
+.team-member.is-blocked { border-color: rgba(183, 72, 60, .42); background: var(--danger-soft); }
+.team-member.is-human { border-color: rgba(198, 138, 54, .45); background: var(--amber-soft); }
+.team-avatar { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--ink); color: #fbf3e6; font-size: 14px; }
+.team-member.is-ready .team-avatar { background: var(--coral-strong); }
+.team-member.is-waiting .team-avatar { background: #8d8b83; }
+.team-member.is-done .team-avatar { background: var(--sage-deep); }
+.team-member-copy { min-width: 0; display: grid; gap: 2px; }
+.team-member-head { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.team-member-head strong { font-size: 13px; }
+.team-status { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+.team-member.is-ready .team-status { color: var(--coral-strong); }
+.team-member.is-blocked .team-status { color: var(--danger); }
+.team-duty { margin: 0; font-size: 11px; color: var(--muted-soft); line-height: 1.5; }
+.team-detail { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft); line-height: 1.6; overflow-wrap: anywhere; }
+.team-next { display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-radius: var(--radius-md); background: #eef3ef; border: 1px solid rgba(57, 103, 80, .18); }
+.team-next .icon { flex: none; color: var(--sage-deep); }
+.team-next > div { flex: 1; min-width: 0; }
+.team-next strong { font-size: 13px; }
+.team-next p { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
+.team-next--human { background: var(--amber-soft); border-color: rgba(198, 138, 54, .3); }
+.team-next--human .icon { color: var(--amber-deep); }
+.team-next--done { background: var(--sage-soft); }
+.team-next .btn { flex: none; }
+.team-log { border-top: 1px dashed var(--line); padding-top: 10px; }
+.team-log summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink-soft); display: inline-flex; align-items: center; gap: 6px; }
+.team-log ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.team-log li { padding-left: 11px; border-left: 2px solid var(--line); font-size: 12px; }
+.team-log li span { font-weight: 700; color: var(--ink-soft); }
+.team-log li p { margin: 1px 0; color: var(--ink-soft); }
+.team-log li time { color: var(--muted-soft); font-size: 11px; }
+.team-note { margin: 0; font-size: 12px; color: var(--muted); }
+.team-note--error { color: var(--danger); }
+@media (max-width: 640px) {
+  .team-panel { padding: 18px; }
+  .team-grid { grid-template-columns: 1fr; }
+  .team-next { flex-wrap: wrap; }
+  .team-next .btn { width: 100%; justify-content: center; }
+}

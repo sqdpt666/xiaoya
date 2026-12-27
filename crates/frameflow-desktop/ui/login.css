@@ -1,0 +1,78 @@
+/* Official Douyin scan-login: login first, manual registration secondary. */
+.ff-profile-avatar { position:relative; display:inline-grid; place-items:center; width:52px; height:52px; flex:none; overflow:hidden; border-radius:50%; background:#f9e5d9; color:#943e2d; font:600 21px/1 var(--font-display); }
+.ff-profile-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.ff-profile-labels { display:flex; flex-wrap:wrap; gap:6px; align-items:center; overflow-wrap:anywhere; }
+.ff-profile-labels span { border-radius:7px; background:#edf2ee; color:#345d50; padding:4px 9px; font-size:12px; }
+.ff-profile-labels b { color:var(--coral-strong); font-size:13px; }
+.account-card.is-current { border-color: var(--sage); }
+.account-card .account-card-top { align-items:center; flex-wrap:wrap; }
+.account-card .account-card-main { flex:1 1 115px; }
+.account-card .account-id { font-family:inherit; }
+.account-bio { color:var(--ink-soft); margin:12px 0 0; font-size:13px; line-height:1.65; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.account-card .ff-profile-labels { margin-top:10px; }
+.account-counts { display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px; margin-top:auto; padding:18px 0 4px; font-size:12px; color:var(--ink-soft); }
+.account-counts span { display:inline-flex; align-items:center; gap:4px; }
+.account-counts .icon { width:14px; height:14px; }
+.account-manual, .account-details { border-top:1px solid var(--line); padding-top:12px; margin-top:16px; font-size:12px; color:var(--muted); line-height:1.7; overflow-wrap:anywhere; }
+.account-manual summary, .account-details summary { width:fit-content; cursor:pointer; color:var(--ink-soft); }
+.account-manual p, .account-details p { margin:8px 0; }
+.douyin-login-copy .douyin-login-cta { margin-top:22px; }
+.account-scan-more, .account-scan-link, .account-scan-focus, .account-scan-account { min-width:0; max-width:100%; }
+.account-scan-more > summary { cursor:pointer; font-size:13px; color:var(--ink-soft); }
+.account-scan-more[open] > summary { margin-bottom:8px; }
+.account-scan-more .account-scan-link { margin-top:10px; }
+.douyin-login-empty { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(200px, .65fr); gap: 28px; align-items: center; padding: 36px 38px; overflow: hidden; }
+.douyin-login-copy { min-width: 0; }
+.douyin-login-copy .overline { color: var(--coral-strong); }
+.douyin-login-copy h2 { font-family: var(--font-display); font-size: clamp(25px, 2.6vw, 36px); font-weight: 500; letter-spacing: -.025em; line-height: 1.3; margin: 10px 0 12px; color: var(--ink); }
+.douyin-login-copy > p { max-width: 560px; margin: 0; font-size: 13px; line-height: 1.9; color: var(--ink-soft); }
+.douyin-login-points { display: grid; gap: 9px; list-style: none; padding: 0; margin: 20px 0 23px; max-width: 550px; }
+.douyin-login-points li { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.75; color: var(--muted); }
+.douyin-login-points .icon { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--sage); }
+.douyin-login-cta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.douyin-login-art { display: grid; justify-items: center; gap: 8px; min-height: 224px; border-radius: 20px; background: radial-gradient(circle at 50% 32%, #ffd7c7, #f9ede2 55%, #f4ebdf); border: 1px solid rgba(200, 75, 48, .13); color: var(--coral-strong); align-content: center; position: relative; overflow: hidden; }
+.douyin-login-art::before { content: ""; position: absolute; inset: 17px; border: 1px dashed rgba(187, 98, 68, .23); border-radius: 16px; pointer-events: none; }
+.douyin-login-art .icon { width: 78px; height: 78px; stroke-width: 1.15; }
+.douyin-login-art span { font-size: 13px; font-weight: 600; color: var(--ink-soft); letter-spacing: .02em; }
+.douyin-login-art small { font-size: 10px; color: var(--muted); letter-spacing: .08em; }
+
+.account-scan-modal { display: grid; gap: 16px; }
+.account-scan-focus { display: grid; justify-items: center; gap: 11px; text-align: center; }
+.account-scan-stage { display: grid; justify-items: center; align-content: center; width: min(236px, 100%); aspect-ratio: 1; background: #fff; border: 1px solid var(--line); border-radius: 17px; padding: 14px; box-shadow: 0 15px 30px -24px rgba(41, 32, 20, .3); }
+.account-scan-stage img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; border-radius: 5px; }
+.account-scan-stage .spinner { width: 28px; height: 28px; color: var(--coral-strong); }
+.account-scan-stage .icon { width: 48px; height: 48px; color: var(--coral-strong); margin-bottom: 12px; }
+.account-scan-stage p { font-size: 12px; color: var(--muted); margin: 0; }
+.account-scan-focus h3 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; color: var(--ink); line-height: 1.5; }
+.account-scan-focus p { margin: 0; max-width: 390px; font-size: 12px; line-height: 1.85; color: var(--muted); }
+.account-scan-state { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 5px 12px; background: var(--card-soft); font-size: 11px; color: var(--ink-soft); }
+.account-scan-state[data-state="scanned"] { background: #fff4e8; color: var(--amber-deep); }
+.account-scan-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 1px 0 0; list-style: none; counter-reset: scan-step; }
+.account-scan-steps li { counter-increment: scan-step; text-align: center; padding: 9px 8px; border: 1px solid var(--line); border-radius: 9px; font-size: 11px; color: var(--ink-soft); line-height: 1.55; background: #fffdfa; }
+.account-scan-steps li::before { content: counter(scan-step); display: inline-grid; place-items: center; width: 17px; height: 17px; margin-right: 4px; border-radius: 50%; background: var(--card-soft); color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+.account-scan-account { display: flex; justify-content: center; align-items: center; gap: 10px; text-align: left; background: var(--card-soft); border: 1px solid var(--line); padding: 12px 15px; border-radius: 11px; }
+.account-scan-account__badge { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: #fff; background: var(--sage); }
+.account-scan-account strong { display: block; font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.account-scan-account small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+.account-scan-more { display: grid; gap: 8px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.account-scan-more h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.account-scan-more p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.75; }
+.account-scan-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account-scan-link .select-wrap { flex: 1 1 185px; min-width: 0; }
+.account-scan-note { margin: 0; font-size: 11px; line-height: 1.8; color: var(--muted); }
+.account-scan-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.account-scan-error { margin: 0; }
+@media (max-width: 860px) {
+  .douyin-login-empty { grid-template-columns: 1fr; gap: 20px; padding: 26px 24px; }
+  .douyin-login-art { display: none; }
+}
+@media (max-width: 600px) {
+  .douyin-login-empty { padding: 23px 19px; }
+  .douyin-login-copy > p { font-size: 12px; }
+  .douyin-login-cta .btn { flex: 1 1 auto; justify-content: center; }
+  .account-scan-steps { gap: 5px; }
+  .account-scan-steps li { padding: 8px 4px; font-size: 10px; }
+  .account-scan-steps li::before { display: none; }
+  .account-card .account-id { overflow-wrap: anywhere; }
+  .account-scan-actions .btn { flex: 1 1 auto; justify-content: center; }
+}

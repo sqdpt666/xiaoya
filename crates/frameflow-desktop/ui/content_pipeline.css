@@ -1,0 +1,49 @@
+/* 统一内容项目列表：视频、兴趣卡共用五步流程 */
+.content-projects-page { display: grid; gap: 16px; }
+.content-projects-page .page-head { margin-bottom: 0; }
+.cp-legend { display: grid; gap: 10px; padding: 14px 20px; }
+.cp-legend .overline { color: var(--coral-strong); }
+.cp-legend-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; list-style: none; margin: 0; padding: 0; }
+.cp-legend-steps li { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); }
+.cp-legend-steps .cp-legend-arrow { color: var(--muted-soft); font-size: 11px; }
+.cp-legend-index { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--paper-deep); color: var(--ink-soft); font-size: 10px; font-variant-numeric: tabular-nums; }
+.cp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+.cp-card { display: grid; gap: 10px; padding: 16px 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); min-width: 0; }
+.cp-card[hidden] { display: none; }
+.cp-card--interest_card { border-top: 3px solid var(--coral); }
+.cp-card--video { border-top: 3px solid var(--sage); }
+.cp-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cp-kind { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 600; letter-spacing: .02em; }
+.cp-kind--video { background: var(--sage-soft); color: var(--sage-deep); }
+.cp-kind--interest_card { background: var(--coral-soft); color: var(--coral-deep); }
+.cp-status { font-size: 11px; color: var(--ink-soft); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.cp-title { margin: 0; font-size: 17px; font-weight: var(--weight-heading); line-height: 1.5; }
+.cp-title a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.cp-title a:hover { color: var(--coral-strong); }
+.cp-card-topic { margin: -4px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.cp-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; list-style: none; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.cp-flow-step { display: grid; justify-items: center; gap: 4px; min-width: 0; text-align: center; }
+.cp-flow-node { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--paper-warm); color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.cp-flow-node .icon { width: 12px; height: 12px; }
+.cp-flow-label { font-size: 10px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+.cp-flow-step--done .cp-flow-node { background: var(--sage); border-color: var(--sage); color: #fff; }
+.cp-flow-step--done .cp-flow-label { color: var(--ink-soft); }
+.cp-flow-step--current .cp-flow-node { background: var(--coral); border-color: var(--coral); color: #fff; box-shadow: 0 0 0 3px var(--coral-soft); }
+.cp-flow-step--current .cp-flow-label { color: var(--coral-deep); font-weight: 600; }
+.cp-flow-step--blocked .cp-flow-node { background: var(--danger-soft); border-color: var(--danger); color: var(--danger-deep); }
+.cp-flow-step--blocked .cp-flow-label { color: var(--danger-deep); }
+.cp-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 10.5px; color: var(--muted); }
+.cp-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.cp-meta .icon { width: 12px; height: 12px; }
+.cp-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cp-next { font-size: 11px; color: var(--muted); }
+.cp-next strong { color: var(--ink-soft); font-weight: 600; }
+.cp-empty { display: grid; justify-items: center; gap: 8px; padding: 34px 20px; text-align: center; color: var(--muted); }
+.cp-empty > .icon { width: 30px; height: 30px; color: var(--muted-soft); }
+.cp-empty h2 { margin: 0; font-size: 18px; color: var(--ink-soft); font-weight: var(--weight-heading); }
+.cp-empty p { margin: 0; max-width: 480px; font-size: 12px; line-height: 1.8; }
+.cp-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+@media (max-width: 760px) {
+  .cp-grid { grid-template-columns: 1fr; }
+  .cp-flow-label { font-size: 9.5px; }
+}

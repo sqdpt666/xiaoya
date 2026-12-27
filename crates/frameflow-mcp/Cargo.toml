@@ -1,0 +1,12 @@
+[package]
+name = "frameflow-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "小芽的 stdio MCP 服务：23 个 frameflow_* 工具，JSON-RPC 2.0 换行分隔。"
+
+[dependencies]
+frameflow-core = { path = "../frameflow-core" }
+frameflow-app = { path = "../frameflow-app" }
+serde_json.workspace = true
+tokio.workspace = true

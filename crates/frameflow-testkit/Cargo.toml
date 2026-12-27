@@ -1,0 +1,14 @@
+[package]
+name = "frameflow-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "仅供 scripts/mcp_smoke.py 使用的测试辅助（添加账号、人工审核）；不随桌面应用发布，不是产品 CLI。"
+
+[dependencies]
+frameflow-core = { path = "../frameflow-core" }
+frameflow-app = { path = "../frameflow-app" }
+frameflow-bridge = { path = "../frameflow-bridge" }
+serde_json.workspace = true
+tokio.workspace = true

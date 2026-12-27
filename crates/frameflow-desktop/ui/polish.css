@@ -1,0 +1,155 @@
+/* Shared workbench refinements. Keep focused links clear of the sticky bar
+   and draw the nav ring inside its scrolling container. */
+html { scroll-padding-top: 84px; }
+.nav-item:focus-visible { outline-offset: -3px; }
+.main-nav { overscroll-behavior: contain; scrollbar-width: thin; }
+.theme-option input { margin: 0; }
+.select-chevron .icon { width: 100%; height: 100%; }
+
+.resume-hero { min-height: 0; padding: 30px 34px; gap: 22px; align-items:center; grid-template-columns: minmax(0,1.5fr) minmax(222px,.8fr); }
+.resume-hero .hero-title { font-size:clamp(25px, 2.5vw, 38px); line-height:1.35; margin:12px 0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.resume-hero .hero-actions { margin-top:18px; }
+.resume-side { position:relative; z-index:2; display:grid; gap:8px; min-width:0; }
+.resume-side a { display:flex; align-items:center; gap:14px; border:1px solid #ffffff25; background:#ffffff09; padding:12px 16px; color:#fffaf0; text-decoration:none; font-size:14px; font-weight:700; border-radius:12px; }
+.resume-side a:hover { background:#ffffff16; }
+.resume-side .icon:first-child { color:#ffab91; }
+.resume-side .icon:last-child { margin-left:auto; }
+.resume-side small { display:block; font-size:12px; color:#dedad2; font-weight:400; margin-top:2px; }
+a.stat-card { text-decoration:none; color:inherit; }
+.inline-guide { font-size:13px; border:1px solid var(--line); padding:14px; border-radius:12px; margin-bottom:14px; background:var(--paper); }
+.inline-guide-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.inline-guide p { margin:6px 0; color:var(--muted); }
+.asset-thumb { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#122739; }
+.project-card-cover .cover-img { object-fit:contain; background:linear-gradient(110deg,#1a3447,#0a1724); }
+.project-card-cover:has(.cover-img.is-loaded) .project-card-badges { flex-direction:column; align-items:start; gap:6px; }
+.project-card-cover:has(.cover-img.is-loaded) .cover-img { object-position:80% center; }
+.project-card-cover .cover--paper .cover-img { background:#e9deca; }
+.project-card-cover .cover--ember .cover-img { background:#412415; }
+.asset-cover:has(.asset-thumb) { height:165px; }
+.asset-cover:has(.asset-thumb) :is(.asset-cover-kind,.asset-cover-ext) { z-index:2; padding:3px 7px; background:#0d1d2ccc; border-radius:5px; color:white; }
+.find-row { display:flex; align-items:center; gap:10px; margin:0 0 12px; min-width:0; flex-wrap:wrap; }
+.find-row .select-wrap { flex:0 1 230px; min-width:0; }
+.find-row .find-field { flex:1 1 220px; min-width:0; width:100%; }
+.next-action-actions { flex-wrap:wrap; }
+[data-find][hidden], #find-empty[hidden], .se-thumb[hidden] { display:none !important; }
+@media(max-width:820px){
+  .resume-hero { grid-template-columns:1fr; padding:22px; gap:18px; }
+  .resume-side { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .resume-side a { padding:10px; gap:5px; }
+  .resume-side .icon:last-child { display:none; }
+  .resume-side small { overflow-wrap:anywhere; }
+  #script-editor-form .se-tools button { min-width:44px; min-height:44px; }
+  .find-row .select-wrap { flex-grow:1; }
+}
+@media(max-width:470px){.resume-side {grid-template-columns:1fr;} .resume-side .icon:last-child { display:block; }}
+
+/* Secondary text that carries status, instructions or a decision. */
+.stat-label, .stat-foot, .hero-trust, .health-score, .health-row-label,
+.health-row-state, .status-badge, .check-detail, .policy-text, .policy-command,
+.filter-pill, .filter-summary, .field-hint, .field-hint code, .modal-tip,
+.form-advanced summary, .form-advanced summary span, .theme-name,
+.asset-scope-filter > label, .asset-scope-note, .scope-targets-hint,
+.kb-card-body, .kb-snippet, .kb-card-actions .btn-ghost, .kb-hit-foot .btn-ghost,
+.tikhub-status-line, .tikhub-config-detail code, .tikhub-billing-note,
+.tikhub-endpoint-chip code, .tikhub-refresh small { font-size: 12px; }
+.field-req, .filter-pill .pill-count, .theme-grid--compact .theme-desc { font-size: 11px; }
+.hero-trust { color: rgba(246, 239, 228, 0.78); }
+.stat-foot, .health-row-label { white-space: normal; overflow-wrap: anywhere; }
+.stat-value.is-empty { color: var(--muted); }
+.help-btn { width: 26px; height: 26px; font-size: 13px; }
+.form-advanced summary, .health-row-state .btn { min-height: 32px; }
+.form-advanced { padding-block: 4px; }
+.form-advanced[open] { padding-bottom: 12px; }
+.brand .brand-mark { background:#356451; border-radius:14px; box-shadow:none; }
+.brand .brand-name { letter-spacing:.08em; font-size:25px; }
+.sidebar-settings { margin:12px 0; }
+.studio-counts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-block:1px solid var(--line); padding-block:8px; }
+.studio-counts a,.studio-accounts a { display:flex; align-items:center; justify-content:center; gap:10px; text-decoration:none; font-size:14px; color:var(--ink-soft); padding:12px 6px; border-radius:10px; }
+.studio-counts b { color:var(--ink); font-size:18px; font-variant-numeric:tabular-nums; }
+.studio-counts a:hover,.studio-accounts a:hover,.library-tabs a:not([aria-current=page]):hover { background:#e9e6dd; color:var(--ink); }
+.studio-accounts { padding:4px 16px 16px; }
+.studio-accounts a { justify-content:flex-start; font-weight:600; overflow-wrap:anywhere; }
+.studio-accounts small { display:block; margin-top:4px; font-weight:400; color:var(--muted); }
+.studio-accounts .icon { margin-left:auto; flex:none; }
+.project-card-date { overflow-wrap:anywhere; min-width:0; }
+.managed-project { padding:17px; border:1px solid #bed4c8; background:#eef5ef; border-radius:var(--radius-md); display:grid; gap:8px; overflow-wrap:anywhere; }
+.managed-project:is([data-managed-stage="blocked"],[data-managed-stage="changes"],[data-managed-stage="unknown"]) { background:var(--danger-soft); border-color:#e9b5aa; }
+.managed-project:is([data-managed-stage="video"],[data-managed-stage="materials"],[data-managed-stage="edited"]) { background:var(--amber-soft); border-color:#e6c786; }
+.managed-caption,.managed-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.managed-caption,.managed-project p,.managed-materials { font-size:13px; margin:0; color:var(--ink-soft); }
+.managed-project strong { font-size:18px; }
+.managed-actions .back-link { margin-left:auto; }
+.managed-materials { padding:14px 20px; border-top:1px solid var(--line); }
+.managed-materials ul { list-style:none; padding:0; display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); }
+.managed-materials li { display:flex; gap:10px; align-items:center; overflow-wrap:anywhere; }
+.managed-materials small { display:block; color:var(--muted); }
+.managed-materials img { width:64px; height:80px; border-radius:var(--radius-sm); object-fit:contain; background:var(--paper); }
+.project-card-badges .pill-qa:not(.pill-qa--fail),.page-head .page-kicker,.section-kicker,.empty-kicker { display:none; }
+.library-tabs a:focus-visible,.studio-counts a:focus-visible { outline:3px solid var(--coral-strong); outline-offset:2px; }
+@media(max-width:660px) {
+  .studio-counts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .library-tabs.section-tabs { display:flex; gap:3px; }
+  .library-tabs.section-tabs a { flex:1; justify-content:center; padding-inline:4px; font-size:13px; }
+  .find-row #project-reset { min-height:44px; }
+  .sidebar .main-nav { min-height:160px; }
+}
+
+@media (max-width: 1060px) {
+  /* The desktop wordmark and a drawer close button need more than 252px. */
+  .sidebar { width: min(300px, calc(100vw - 24px)); padding-inline: 12px; }
+  .sidebar-top { gap: 6px; }
+  .brand-name { font-size: 21px; }
+  .brand { min-height: 44px; }
+  .topbar-actions { flex-shrink: 0; }
+  .menu-toggle, .sidebar-close, .help-top, .health-pill, .btn-refresh,
+  .modal-close, .toast-close, .inline-alert-close { min-width: 44px; min-height: 44px; }
+  .btn:not(.btn-lg, .btn-hero-primary, .btn-hero-ghost), .filter-pill,
+  .library-tabs a, .form-advanced summary, .scope-option, .supply-chip,
+  .kb-search-row .select-input, .kb-search-row .text-input,
+  .asset-scope-filter .select-input, .text-input, .select-input { min-height: 44px; }
+  .health-row-state .btn { min-width: 44px; }
+  /* Keep the inline icon compact within a finger-sized target. */
+  .help-btn {
+    position: relative; width: 44px; height: 44px; margin: -5px 0;
+    border-color: transparent; background: transparent;
+  }
+  .help-btn::after { content: ""; position: absolute; inset: 6px; border: 1px solid var(--line-strong); border-radius: 50%; }
+  .asset-scope-filter { flex: 1; }
+  .asset-scope-filter .select-wrap { min-width: 0; flex: 1 1 auto; }
+  .asset-scope-filter .select-input { font-size: 13px; }
+  .tikhub-config-detail { flex-wrap: wrap; }
+}
+
+@media (max-width: 820px) {
+  .page-head { align-items: stretch; }
+  .page-desc { text-wrap: balance; }
+}
+
+@media (max-width: 640px) {
+  .page-desc, .empty-text, .hero-desc, .filter-pill { font-size: 13px; }
+  .hero-trust { gap: 5px 12px; }
+  .filter-pills { margin-left: 0; gap: 4px; }
+  .filter-pill { justify-content: center; padding-inline: 10px; }
+  .app-footer { font-size: 11px; color: var(--muted); }
+  .tikhub-status-group:first-child .tikhub-config-detail { flex-basis: 100%; order: 1; }
+  .asset-scope-filter { flex-basis: 100%; }
+  .kb-search-row > .field, .kb-search-btn { flex: 1 1 100%; }
+  .kb-search-panel .panel-head, .health-panel .panel-head { flex-wrap: wrap; gap: 8px; }
+  .theme-name-row { flex-wrap: wrap; }
+  .modal-body .text-input, .modal-body .text-area, .modal-body .select-input,
+  #asset-form .text-input, #asset-form .select-input,
+  .tikhub-form-grid .text-input, .tikhub-form-grid .select-input,
+  .kb-search-row .text-input, .kb-search-row .select-input { font-size: 16px; }
+}
+
+/* In landscape, the fixed dialog chrome can leave no room for the form. */
+@media (max-height: 480px) {
+  .sidebar { padding-block: 10px; }
+  .main-nav { margin-top: 12px; min-height: 0; }
+  .sidebar-spacer { min-height: 8px; }
+  .modal-backdrop { padding: 6px; }
+  .modal-panel { max-height: calc(100dvh - 12px); overflow-y: auto; overscroll-behavior: contain; }
+  .modal-head { padding-block: 12px 4px; }
+  .modal-footer { margin-top: 4px; padding-block: 8px; }
+  .modal-body { min-height: 120px; }
+}

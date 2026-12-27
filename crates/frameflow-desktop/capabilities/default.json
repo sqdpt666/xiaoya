@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "小芽主窗口的最小权限：只允许 Tauri 核心 IPC；文件/对话框等能力由应用自己的 Rust 命令实现。",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

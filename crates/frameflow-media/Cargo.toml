@@ -1,0 +1,19 @@
+[package]
+name = "frameflow-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+frameflow-core = { path = "../frameflow-core" }
+serde.workspace = true
+serde_json.workspace = true
+tiny-skia.workspace = true
+fontdue.workspace = true
+image.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+

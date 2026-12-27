@@ -1,0 +1,82 @@
+# ─────────────────────────────────────────────────────────────
+# 本地运行 / 个人数据 / 构建缓存（绝不进入公开仓库）
+# ─────────────────────────────────────────────────────────────
+/target/
+**/target/
+/.tools/
+/.research/
+/.dsh-acl-recovery/
+/.cargo/
+/.secrets/
+/config.toml
+/data/
+/projects/
+/assets/
+/demo-workspace/
+/dist/
+
+# 本机工作区可能包含用户素材、项目数据库、导出成片与账号缓存
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.wdm/
+*_workspace/
+frameflow-workspace/
+xiaoya-capability-smoke-*/
+
+# ─────────────────────────────────────────────────────────────
+# 文档：公开白名单（其余内部记录、截图、证据、调研稿不发布）
+# ─────────────────────────────────────────────────────────────
+/docs/*
+!/docs/UPDATES.md
+!/docs/CAPABILITY_HUB.md
+!/docs/CONFIGURATION.md
+!/docs/architecture.md
+!/docs/SCRIPT_FORMAT.md
+!/docs/THIRD_PARTY.md
+!/docs/INTEREST_CARDS.md
+!/docs/DESKTOP_MCP_MIGRATION.md
+
+# ─────────────────────────────────────────────────────────────
+# 脚本：公开白名单（内部验收脚本依赖本地夹具，不随源码发布）
+# ─────────────────────────────────────────────────────────────
+/scripts/*
+!/scripts/build_ui.py
+!/scripts/third_party_notices.py
+!/scripts/make_update_manifest.py
+
+# ─────────────────────────────────────────────────────────────
+# 自动生成文件 / 依赖 / 编辑器
+# ─────────────────────────────────────────────────────────────
+/crates/frameflow-desktop/gen/
+__pycache__/
+*.py[cod]
+node_modules/
+/vendor/
+*.tmp
+*.log
+*.bak
+*.orig
+*.swp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# ─────────────────────────────────────────────────────────────
+# 密钥、环境变量、更新签名与本地配置（安全红线）
+# ─────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.key
+*.key.pub
+*.pem
+*.p12
+*.pfx
+*.sig
+!.github/workflows/release.yml
+secrets/
+private/

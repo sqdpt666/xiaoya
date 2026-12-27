@@ -1,0 +1,30 @@
+/* About & GitHub-only in-app updater */
+.update-panel { margin-top: 22px; overflow-wrap: anywhere; }
+.update-body { display: grid; gap: 14px; }
+.update-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.update-meta > div { display: grid; gap: 3px; padding: 11px 13px; border: 1px solid var(--line); border-radius: var(--radius-md); background: rgba(255, 253, 248, 0.62); }
+.update-label { color: var(--muted); font-size: 10.5px; letter-spacing: 0.04em; }
+.update-meta strong { color: var(--ink); font-size: 13px; font-weight: 650; }
+.update-hint { display: flex; align-items: flex-start; gap: 7px; margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.78; }
+.update-hint .icon { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--muted); }
+.update-available { display: grid; gap: 10px; padding: 15px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: rgba(255, 253, 248, 0.7); }
+.update-available-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.update-available h3 { margin: 2px 0 0; color: var(--ink); font-family: var(--font-serif); font-size: 21px; line-height: 1.3; }
+.update-current-note { margin: 0; color: var(--ink-soft); font-size: 12px; line-height: 1.75; }
+.update-notes { display: grid; gap: 4px; }
+.update-notes > div { color: var(--ink-soft); font-size: 12px; line-height: 1.8; white-space: pre-wrap; }
+.update-progress { display: grid; gap: 8px; padding: 13px 15px; border: 1px solid var(--line); border-radius: var(--radius-md); background: rgba(255, 253, 248, 0.68); }
+.update-progress-head { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 12.5px; line-height: 1.6; }
+.update-progress-head strong { font-weight: 650; }
+.update-progress-track { height: 7px; overflow: hidden; border-radius: 999px; background: rgba(16, 35, 51, 0.09); }
+.update-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--coral, #d9774f), var(--coral-deep, #b94e2e)); transition: width 0.25s ease; }
+.update-progress-hint { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.7; }
+.update-alert { margin: 0; }
+.update-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; }
+.update-status { margin-right: auto; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
+.update-footnote { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+@media (max-width: 760px) {
+  .update-meta { grid-template-columns: minmax(0, 1fr); }
+  .update-actions { justify-content: flex-start; }
+  .update-status { flex-basis: 100%; margin-right: 0; }
+}
