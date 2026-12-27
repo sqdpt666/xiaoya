@@ -295,9 +295,9 @@ fn resolve_workspace(app: &AppHandle) -> PathBuf {
             }
         }
     }
-    // Before v0.1.1 the placeholder identifier was com.frameflow.desktop. Keep
-    // existing local workspaces/config choices reachable after switching the
-    // package identifier to top.pengtao666.xiaoya.
+    // Legacy placeholder identifier was com.frameflow.desktop. Keep existing
+    // local workspaces/config choices reachable after switching the package
+    // identifier to top.pengtao666.xiaoya.
     if let Some(legacy) = legacy_app_dir() {
         if let Ok(raw) = std::fs::read_to_string(legacy.join("workspace.txt")) {
             let candidate = PathBuf::from(raw.trim());

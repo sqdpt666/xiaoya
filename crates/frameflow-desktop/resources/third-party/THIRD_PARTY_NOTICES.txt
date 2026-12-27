@@ -1,8 +1,8 @@
-小芽 · 视频创作 0.1.0 — THIRD-PARTY SOFTWARE NOTICES
+小芽 · 视频创作 1.0.0 — THIRD-PARTY SOFTWARE NOTICES
 ========================================================================
-生成时间（UTC）：2026-12-27T04:04:07.229311+00:00
+生成时间（UTC）：2026-12-27T05:52:32.148095+00:00
 平台范围：x86_64-pc-windows-msvc（Windows 桌面构建）
-来源：Cargo.lock（SHA-256 514d3e105a16a661a34fc6c2abbb576cf814f65d6250e9df68b162812a425f60）与 cargo metadata 的已声明许可字段
+来源：Cargo.lock（SHA-256 cd46fc8e2a5f629408f67f2bbd2faa138f12954e9cabee3b95a7e66410969985）与 cargo metadata 的已声明许可字段
 第三方 Rust crate 数量：354（不含 8 个 workspace 内小芽自有 crate，它们声明为 MIT）
 
 重要说明
@@ -10,7 +10,7 @@
 - 下表列出的许可证是各 crate 在自身 Cargo.toml 中声明的 SPDX 表达；双许可 crate 的具体选择以各项目许可证为准。
 - 从本地 crate 包内复制 LICENSE/LICENCE/COPYING/COPYRIGHT/NOTICE 文件 631 份；另从可追溯的上游来源补充 7 份（inventory.json 的 origin 字段区分；来源与哈希见仓库 licenses-overrides/manifest.json）；合计 638 份、3092855 字节到 ./licenses/，文件名以 crate 名与版本开头。
 - 补充上游文本后仍有 0 个 crate 没有可用许可文本（列在第二节）；补充文本不冒充 crate 包内自带文件，也不是法律意见。
-- 小芽自有项目采用根目录 MIT LICENSE（Copyright (c) 2026 FrameFlow Contributors），并随安装器与便携包分发；它不属于第三方清单。
+- 小芽自有项目采用根目录 MIT LICENSE（Copyright (c) 2026 sqdpt666），并随安装器分发；它不属于第三方清单。
 
 一、许可证声明分布
   169  MIT OR Apache-2.0

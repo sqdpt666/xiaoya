@@ -25,9 +25,17 @@ ROOT = Path(__file__).resolve().parent.parent
 LICENSE_HINTS = ("LICENSE", "LICENCE", "COPYING", "COPYRIGHT", "NOTICE", "UNLICENSE")
 
 
+def release_version() -> str:
+    """Read the workspace version so generated notices follow release bumps."""
+    text = (ROOT / "Cargo.toml").read_text(encoding="utf8")
+    match = re.search(r'(?ms)^\[workspace\.package\][^\[]*?^version\s*=\s*"([^"]+)"', text)
+    return match.group(1) if match else "dev"
+
+
 def main() -> int:
+    version = release_version()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", default=str(ROOT / "dist/third-party-0.1.0"))
+    parser.add_argument("--out", default=str(ROOT / f"dist/third-party-{version}"))
     parser.add_argument("--platform", default="x86_64-pc-windows-msvc")
     args = parser.parse_args()
     out = Path(args.out).resolve()
@@ -102,7 +110,7 @@ def main() -> int:
     generated = datetime.now(timezone.utc).isoformat()
     lock_sha = hashlib.sha256((ROOT / "Cargo.lock").read_bytes()).hexdigest()
     lines = [
-        "小芽 · 视频创作 0.1.0 — THIRD-PARTY SOFTWARE NOTICES",
+        f"小芽 · 视频创作 {version} — THIRD-PARTY SOFTWARE NOTICES",
         "=" * 72,
         f"生成时间（UTC）：{generated}",
         f"平台范围：{args.platform}（Windows 桌面构建）",
@@ -114,7 +122,7 @@ def main() -> int:
         "- 下表列出的许可证是各 crate 在自身 Cargo.toml 中声明的 SPDX 表达；双许可 crate 的具体选择以各项目许可证为准。",
         f"- 从本地 crate 包内复制 LICENSE/LICENCE/COPYING/COPYRIGHT/NOTICE 文件 {crate_files_count} 份；另从可追溯的上游来源补充 {supplemental_count} 份（inventory.json 的 origin 字段区分；来源与哈希见仓库 licenses-overrides/manifest.json）；合计 {sum(len(r['license_files']) for r in rows)} 份、{total_bytes} 字节到 ./licenses/，文件名以 crate 名与版本开头。",
         f"- 补充上游文本后仍有 {len(missing_files)} 个 crate 没有可用许可文本（列在第二节）；补充文本不冒充 crate 包内自带文件，也不是法律意见。",
-        "- 小芽自有项目采用根目录 MIT LICENSE（Copyright (c) 2026 FrameFlow Contributors），并随安装器与便携包分发；它不属于第三方清单。",
+        "- 小芽自有项目采用根目录 MIT LICENSE（Copyright (c) 2026 sqdpt666），并随安装器分发；它不属于第三方清单。",
         "",
         "一、许可证声明分布",
     ]

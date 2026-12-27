@@ -1140,7 +1140,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-adapters"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-app"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1181,7 +1181,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-bridge"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "frameflow-app",
  "frameflow-core",
@@ -1195,7 +1195,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-core"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "hex",
@@ -1211,7 +1211,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-desktop"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "frameflow-app",
  "frameflow-bridge",
@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-mcp"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "frameflow-app",
  "frameflow-core",
@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-media"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "fontdue",
  "frameflow-core",
@@ -1257,7 +1257,7 @@ dependencies = [
 
 [[package]]
 name = "frameflow-testkit"
-version = "0.1.1"
+version = "1.0.0"
 dependencies = [
  "frameflow-app",
  "frameflow-bridge",

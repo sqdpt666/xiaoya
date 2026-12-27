@@ -46,7 +46,7 @@ trash/                       回收站项目
 - **数据库并发**：`store.rs` 打开 SQLite 时设置 `journal_mode=WAL`、`busy_timeout` 5 秒、外键；`StudioService` 对同一项目的写操作用文件锁（`data/tmp/project-<id>.lock`）。桌面窗口与 MCP 进程可以同时打开同一工作区。
 - **配置快照**：`StudioService` 启动时读取 `config.toml` 并在内存里保存当前配置。桌面修改设置后立即生效于该进程；已运行的 MCP 进程需要重启才会看到新配置（无隐式热加载）。
 - 数据库/工作区格式保持向后兼容；旧工作区直接打开即可，不需要迁移。
-- 桌面默认工作区为 `%APPDATA%\top.pengtao666.xiaoya\workspace`（反向域名包标识 `top.pengtao666.xiaoya` 只用作包/应用标识，不是网络服务器域名）。旧版本占位包名 `com.frameflow.desktop` 对应的默认工作区与已记住路径仍会被兼容读取。`FRAMEFLOW_WORKSPACE` 环境变量可临时覆盖；窗口左下角「更换工作区…」把选择写入应用配置并重启（此时若环境变量覆盖生效，会拒绝切换）。
+- 桌面默认工作区为 `%APPDATA%\top.pengtao666.xiaoya\workspace`（`top.pengtao666.xiaoya` 是应用包标识，不是网络服务器域名）。`FRAMEFLOW_WORKSPACE` 环境变量可临时覆盖；窗口左下角「更换工作区…」把选择写入应用配置并重启（此时若环境变量覆盖生效，会拒绝切换）。
 
 ## 4. 四阶段数据流
 
