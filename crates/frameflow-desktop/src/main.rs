@@ -295,10 +295,29 @@ fn resolve_workspace(app: &AppHandle) -> PathBuf {
             }
         }
     }
-    app.path()
+    // Before v0.1.1 the placeholder identifier was com.frameflow.desktop. Keep
+    // existing local workspaces/config choices reachable after switching the
+    // package identifier to top.pengtao666.xiaoya.
+    if let Some(legacy) = legacy_app_dir() {
+        if let Ok(raw) = std::fs::read_to_string(legacy.join("workspace.txt")) {
+            let candidate = PathBuf::from(raw.trim());
+            if candidate.is_dir() {
+                return candidate;
+            }
+        }
+    }
+    let default_dir = app.path()
         .app_data_dir()
         .map(|dir| dir.join("workspace"))
-        .unwrap_or_else(|_| std::env::temp_dir().join("frameflow-workspace"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("frameflow-workspace"));
+    if !default_dir.exists() {
+        if let Some(legacy_workspace) = legacy_app_dir().map(|dir| dir.join("workspace")) {
+            if legacy_workspace.is_dir() {
+                return legacy_workspace;
+            }
+        }
+    }
+    default_dir
 }
 
 fn prepare_workspace(root: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
@@ -315,13 +334,31 @@ fn is_mcp_serve(args: &[String]) -> bool {
         .any(|pair| pair[0] == "mcp" && pair[1] == "serve")
 }
 
+/// Legacy app-data directory used before the package identifier changed to
+/// top.pengtao666.xiaoya. Only read for migration; new data uses the new id.
+fn legacy_app_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        return std::env::var("APPDATA").ok().map(|appdata| PathBuf::from(appdata).join("com.frameflow.desktop"));
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
 fn default_app_workspace() -> PathBuf {
     #[cfg(windows)]
     {
         if let Ok(appdata) = std::env::var("APPDATA") {
-            return PathBuf::from(appdata)
-                .join("com.frameflow.desktop")
-                .join("workspace");
+            let new_workspace = PathBuf::from(&appdata).join("top.pengtao666.xiaoya").join("workspace");
+            if !new_workspace.exists() {
+                let legacy_workspace = PathBuf::from(&appdata).join("com.frameflow.desktop").join("workspace");
+                if legacy_workspace.is_dir() {
+                    return legacy_workspace;
+                }
+            }
+            return new_workspace;
         }
     }
     std::env::current_dir()

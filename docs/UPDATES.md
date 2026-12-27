@@ -6,6 +6,8 @@
 
 当前只配置 GitHub 一个来源：`https://github.com/sqdpt666/xiaoya/releases/latest/download/latest.json`。没有配置 Gitee 更新源。
 
+> 说明：应用的包/应用标识为反向域名形式 **`top.pengtao666.xiaoya`**（用于 `tauri.conf.json` 的 `identifier`、Windows 应用配置目录等包路径），它不是需要解析的公网域名，也不作为更新源。更新源仍然只有上面的 GitHub Releases；旧占位标识 `com.frameflow.desktop` 对应的本地工作区会在升级后继续被识别。
+
 ## 用户怎么用
 
 1. 打开「设置」，滚动到底部的「关于与更新」。
