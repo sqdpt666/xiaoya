@@ -7,7 +7,7 @@
 小芽把“选题 → 脚本 → 配音 → 画面 → 质检 → 交付包 → 发布预审”固化成一条本地生产线：
 
 - **应用拥有流程，Agent 可以替换**：不依赖某个 Agent 进程或提示词存活；人用桌面窗口、Agent 用 MCP，两条入口调用同一个业务内核。
-- **本地优先、可诊断、可审计**：密钥只读环境变量；工作区在本地 SQLite + 文件中；审核、发布记录都留在工作区。
+- **本地优先、可诊断、可审计**：密钥读取环境变量或 Windows 凭据管理器（不写进工作区）；工作区在本地 SQLite + 文件中；审核、发布记录都留在工作区。
 - **确定的流程 + 人的判断**：QA、AI 预审、人工审核、逐账号发布确认是硬闸门，不能被入口绕过。
 - **四阶段对外一致**：创建项目 → 制作 → 审核（AI+人工）→ 发布。`Project.stage` 仍保留 `draft/scripted/voiced/rendered/packaged`，只作为制作内部的缓存/诊断字段。
 
@@ -123,7 +123,7 @@ trash/                       回收站项目
 ### AI 脚本与 AI 预审
 
 - 提供方：`builtin`（离线提纲/内置规则，不调用模型）、`openai`（OpenAI 兼容 Chat Completions）、`cli`（本地 Agent CLI，stdin 传提示词，解析 stdout 第一个 JSON 对象）。AI 审核要求结构化 JSON（summary + items），失败就是“AI 预审未完成”，不伪造通过。
-- 默认 `builtin` 明确标注“内置规则预审（离线，非生成式模型）”。密钥只读 `api_key_env` 环境变量，不写配置/数据库/日志/项目。
+- 默认 `builtin` 明确标注“内置规则预审（离线，非生成式模型）”。密钥按 `api_key_env` 名称解析：先读环境变量，再读 Windows 凭据管理器；不写配置/数据库/日志/项目。
 
 ### 配音
 
@@ -151,7 +151,7 @@ trash/                       回收站项目
 - 领域校验（标题/标签/时长/账号归属/审核哈希）在 `frameflow-app`；桥接层和 MCP 不重复实现规则。
 - 项目文件只通过 `ff://` 的已知 kind（cover/video/subtitles/package-metadata）读取；任意路径不暴露；下载/系统打开前再次经 bridge 校验。
 - 发布安全：MCP 默认 `allow_remote_publish=false`；桌面真实提交逐账号确认；未知结果不重试；`confirmed=true` 不能绕过人工审核闸门。
-- 密钥只读环境变量；`config.toml` 的 `api_key_env` 只存变量名。自定义 AI/TTS 命令与命令参数只能直接编辑 `config.toml`（桌面设置 patch 会拒绝这些字段）。
+- 密钥优先读环境变量，也可经 `PUT /api/secrets/{name}` 存入 Windows 凭据管理器（只写不读，响应只返回是否存在）；`config.toml` 的 `api_key_env` 只存变量名。自定义 AI/TTS 命令与命令参数只能直接编辑 `config.toml`（桌面设置 patch 会拒绝这些字段）。
 - Tauri capabilities 仅 `core:default`；不向主窗口开放 shell/fs 通配权限；文件保存、打开、外链都经 Rust 命令。
 
 ## 10. 测试与验证

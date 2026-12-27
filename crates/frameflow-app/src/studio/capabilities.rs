@@ -14,6 +14,9 @@ use std::time::{Duration, Instant};
 
 mod providers;
 mod strategy;
+mod jobs;
+mod job_providers;
+mod scene_prompt;
 
 fn valid_http_url(value: &str) -> bool {
     reqwest::Url::parse(value.trim())
@@ -33,10 +36,7 @@ fn valid_env_name(name: &str) -> bool {
 }
 
 fn env_present(name: &str) -> bool {
-    valid_env_name(name)
-        && std::env::var(name.trim())
-            .ok()
-            .is_some_and(|value| !value.trim().is_empty())
+    valid_env_name(name) && frameflow_core::secrets::resolve(name).is_some()
 }
 
 fn valid_size(value: &str) -> bool {
@@ -472,10 +472,21 @@ impl StudioService {
         request: &GenerateMediaRequest,
     ) -> GeneratedMediaResult {
         let cfg = self.cfg().capabilities.image;
+        self.generate_image_with_config(&cfg, request).await
+    }
+
+    /// Same single-shot image generation path as the capability hub, with an
+    /// explicit model configuration (used by per-scene jobs that override the
+    /// size to match the project's canvas).
+    pub(super) async fn generate_image_with_config(
+        &self,
+        cfg: &ImageModelConfig,
+        request: &GenerateMediaRequest,
+    ) -> GeneratedMediaResult {
         if cfg.protocol != ImageProtocol::OpenAiImages {
-            return providers::generate_provider_image(self, &cfg, request).await;
+            return providers::generate_provider_image(self, cfg, request).await;
         }
-        generate_image_impl(self, &cfg, request).await
+        generate_image_impl(self, cfg, request).await
     }
 
     /// Explicit, user-triggered video generation. Submits once, polls that
@@ -530,14 +541,10 @@ fn media_precheck(
             format!("{label}配置不完整或格式无效，请先修正并保存。"),
         ));
     }
-    let Some(key) = std::env::var(key_env.trim())
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-    else {
+    let Some(key) = frameflow_core::secrets::resolve(key_env) else {
         return Err((
             "missing_key".into(),
-            format!("未检测到环境变量 {key_env}，未发起生成。设置后请重启小芽。"),
+            format!("未检测到密钥 {key_env}（环境变量或内置凭据库均无），未发起生成。可在设置页填写密钥，或设置环境变量后重试。"),
         ));
     };
     Ok(key)

@@ -4,6 +4,9 @@
     text: "清晨六点，海边的第一班渡轮准时靠岸。今天，我们从这里出发。",
     preview: null, previewing: false, previewError: "", diagnosing: false, voiceJob: null, jobBusy: false, jobNotice: "", jobReply: "",
     savedVoices: {},
+    // Script-model connection/tool probe: result of the last user-triggered
+    // test of the draft values, never auto-saved and never persisted.
+    probe: null, probing: false, probeSeq: 0,
   };
   const settingsTitles = { ai: "脚本写作", tts: "配音", engine: "视频工具与字体", integrations: "渠道与数据源" };
   const settingsProviders = {
@@ -60,7 +63,8 @@
       <div>${settingsInput(section, "base_url", "服务地址", 'type="url" required pattern="https?://[^?#@]+" title="使用 HTTPS 或本机回环 HTTP 地址，不含凭据、查询参数或片段"', "https://api.openai.com/v1")}
         <p class="field-hint">只填写可信服务的 HTTPS 地址。本机服务可用 HTTP。</p></div>
       <div>${settingsInput(section, "api_key_env", "密钥环境变量名", 'required pattern="[A-Z_][A-Z0-9_]*" title="只填大写字母、数字或下划线组成的变量名，不能以数字开头"', "OPENAI_API_KEY")}
-        <p class="field-hint"><span data-key-status${known ? "" : " hidden"}>${saved.key_present ? "已找到密钥，尚未联网验证。" : "未找到密钥。"}</span>只填变量名，勿粘贴密钥。修改环境变量后重启小芽。</p></div></div></details>`;
+        <p class="field-hint"><span data-key-status${known ? "" : " hidden"}>${saved.key_present ? "已找到密钥，尚未联网验证。" : "未找到密钥。"}</span>只填变量名；可在下方粘贴密钥存入 Windows 凭据库（立即生效），或设置同名环境变量。</p>
+        <div class="settings-secret-row"><input class="text-input" type="password" id="settings-${section}-secret" data-settings-secret autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key（不会显示，不写进配置）"><button type="button" class="btn btn-secondary btn-sm" data-action="settings-secret-save" data-section="${section}">保存密钥</button><button type="button" class="btn btn-ghost btn-sm" data-action="settings-secret-clear" data-section="${section}">清除已存密钥</button></div></div></div></details>`;
   }
 
   function settingsModelFields(section) {
@@ -68,9 +72,9 @@
     const timeout = settingsInput(section, "timeout_secs", "请求超时（秒）", 'type="number" required min="1" max="3600"');
     let fields = "";
     if (provider === "openai") fields = settingsApiFields(section);
-    if (provider === "cli") fields = `<p class="settings-hint">使用本机已配置的工具。如需更换，请修改本机配置文件。</p>`;
+    if (provider === "cli") fields = `<p class="settings-hint">使用本机已配置的工具。如需更换，请修改本机配置文件。本机写作工具不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
     if (section === "ai") {
-      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请选「AI 写脚本」。</p>`;
+      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请选「AI 写脚本」。内置提纲是离线模板，不是语言模型，也不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
       if (provider === "openai") {
         const efforts = [["", "跟随模型"], ["none", "关闭思考"], ["minimal", "最低"], ["low", "低"], ["medium", "中"], ["high", "高"]];
         const effort = String(settingsValue("ai", "reasoning_effort") || "");
@@ -83,7 +87,7 @@
           <p class="field-hint">不确定模型是否支持思考强度时，选「跟随模型」。生成脚本会把创作内容发给所选服务，可能计费。</p>`;
       }
       return `${fields}<div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
-        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>`;
+        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>${provider === "openai" ? settingsAiProbeHtml() : ""}`;
     }
     if (provider === "system") {
       const voices = settingsSection("tts").system_voices || [];
@@ -358,6 +362,9 @@
       saved = await api("/api/settings");
       if (!saved?.ai || !saved.tts || !saved.video || !saved.integrations) throw new Error("未能读取完整的工作区配置。");
       acceptSettings(saved);
+      settingsUI.probe = null;
+      settingsUI.probing = false;
+      settingsUI.probeSeq = (settingsUI.probeSeq || 0) + 1;
       settingsUI.preview = null;
       settingsUI.previewError = "";
       settingsUI.jobNotice = "";
@@ -408,6 +415,15 @@
       const form = input.closest("form[data-settings]");
       if (!form || !input.name) return;
       const section = form.dataset.settings;
+      // Editing any script-model field invalidates a previous probe result
+      // (and any probe still in flight, via the sequence number).
+      if (section === "ai") {
+        const hadProbe = Boolean(settingsUI.probe || settingsUI.probing);
+        settingsUI.probe = null;
+        settingsUI.probing = false;
+        settingsUI.probeSeq = (settingsUI.probeSeq || 0) + 1;
+        if (hadProbe) refreshAiProbe();
+      }
       const saved = settingsSection(section);
       const draft = settingsUI.drafts[section] || {};
       const value = input.type === "checkbox" ? input.checked : input.value;
@@ -653,6 +669,149 @@
     }
   }
 
+  // In-app secret entry for the AI / OpenAI-compatible TTS providers. Values
+  // go straight to the OS credential vault and are never put in the form's
+  // settings payload, config file or page state.
+  async function saveSettingsSecret(button) {
+    const form = button.closest("form");
+    if (!form) return;
+    const name = String(form.elements.api_key_env?.value || "").trim();
+    const input = form.querySelector("[data-settings-secret]");
+    const value = String(input?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
+      toast("请先填写有效的密钥环境变量名。", "error", "无法保存密钥");
+      form.elements.api_key_env?.focus();
+      return;
+    }
+    if (!value) {
+      toast("请先粘贴要保存的密钥值。", "error", "无法保存密钥");
+      input?.focus();
+      return;
+    }
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "PUT", body: { value } });
+      if (input) input.value = "";
+      const status = form.querySelector("[data-key-status]");
+      if (status) { status.hidden = false; status.textContent = "已找到密钥，尚未联网验证。"; }
+      toast(`密钥已存入 Windows 凭据库，立即生效（${name}）。`, "success", "已保存密钥");
+    } catch (error) {
+      toast(error.message || String(error), "error", "保存密钥失败");
+    }
+  }
+  async function clearSettingsSecret(button) {
+    const form = button.closest("form");
+    const name = String(form?.elements?.api_key_env?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
+      toast("请先填写有效的密钥环境变量名。", "error", "无法清除密钥");
+      return;
+    }
+    try {
+      const result = await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+      toast(result?.present ? "已清除内置凭据；同名环境变量仍然存在并会优先使用。" : "已清除内置凭据。", "success", "已清除密钥");
+    } catch (error) {
+      toast(error.message || String(error), "error", "清除密钥失败");
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Script-model probe (设置 → 脚本写作 → 测试连接与工具调用).
+  // Sends at most two tiny requests (chat + tool call) with the current form
+  // values, saves nothing, never echoes the key. Only runs on an explicit click.
+  // ------------------------------------------------------------------
+  const settingsProbeMeta = {
+    connected_tools: { cls: "ok", title: "连接成功 · 支持工具调用" },
+    connected_no_tools: { cls: "warn", title: "连接成功 · 未通过工具调用探测" },
+    not_openai: { cls: "warn", title: "当前不是 OpenAI 兼容模型" },
+    missing_key: { cls: "fail", title: "未找到密钥" },
+    invalid_config: { cls: "fail", title: "配置不完整或有误" },
+    unauthorized: { cls: "fail", title: "鉴权失败（401 / 403）" },
+    not_found: { cls: "fail", title: "地址或模型不存在（404）" },
+    rate_limited: { cls: "fail", title: "限流或额度不足（429）" },
+    timeout: { cls: "fail", title: "请求超时" },
+    unreachable: { cls: "fail", title: "无法连接到服务" },
+    invalid_response: { cls: "fail", title: "响应格式不符合预期" },
+    http_error: { cls: "fail", title: "服务返回错误" },
+    error: { cls: "fail", title: "测试失败" },
+  };
+
+  function renderAiProbeResult(result) {
+    if (!result) return "";
+    const meta = settingsProbeMeta[result.status] || { cls: "fail", title: String(result.status || "测试结果") };
+    const metaBits = [];
+    if (result.latency_ms) metaBits.push(`用时 ${Math.round(Number(result.latency_ms))} 毫秒`);
+    if (result.model) metaBits.push(`模型 ${esc(result.model)}`);
+    const parts = [];
+    if (result.chat_ok) {
+      parts.push(`<li class="is-ok"><strong>写脚本 / AI 预审（对话）：可用</strong><span>${result.reply_preview ? `模型回复：“${esc(result.reply_preview)}”` : "模型已正常返回响应。"}</span></li>`);
+      const toolsOk = !!result.tools_ok;
+      parts.push(`<li class="${toolsOk ? "is-ok" : "is-warn"}"><strong>AI 策略生成（工具调用）：${toolsOk ? "可用" : "未通过探测"}</strong><span>${esc(result.tools_detail || "模型没有发起工具调用。")}</span></li>`);
+    } else if (result.tools_status && result.tools_status !== "skipped" && result.tools_detail) {
+      parts.push(`<li class="is-warn"><strong>工具调用探测</strong><span>${esc(result.tools_detail)}</span></li>`);
+    }
+    return `<div class="ai-probe-result is-${meta.cls}" role="status" data-ai-probe-result>
+      <div class="ai-probe-result-head"><strong>${esc(meta.title)}</strong>${metaBits.map((bit) => `<small>${bit}</small>`).join("")}</div>
+      ${result.detail ? `<p>${esc(result.detail)}</p>` : ""}
+      ${parts.length ? `<ul>${parts.join("")}</ul>` : ""}
+    </div>`;
+  }
+
+  function settingsAiProbeHtml() {
+    const probing = settingsUI.probing;
+    return `<div class="ai-probe" data-ai-probe>
+      <div class="ai-probe-head">
+        <div class="ai-probe-copy"><strong>${icon("sparkles")}测试连接与工具调用</strong><span class="field-hint">可以用当前表单里的值先测（不必先保存）；测试不会保存任何设置，也不会显示密钥。</span></div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="settings-ai-test"${probing ? " disabled" : ""}>${probing ? '<span class="spinner"></span>正在测试模型…' : "测试连接与工具调用"}</button>
+      </div>
+      <p class="field-hint">点击后会真实调用所选模型服务，可能产生极小费用：先发一条“只回复 OK”的对话，再检查模型能否主动发起工具调用（AI 策略生成需要）。请先保存密钥，或设置同名环境变量。</p>
+      ${probing ? '<p class="field-hint" role="status"><span class="spinner"></span>正在请求模型服务，请稍候…</p>' : ""}
+      ${renderAiProbeResult(settingsUI.probe)}
+    </div>`;
+  }
+
+  function refreshAiProbe() {
+    const form = $('form[data-settings="ai"]');
+    const slot = form && $("[data-ai-probe]", form);
+    if (slot) slot.outerHTML = settingsAiProbeHtml();
+  }
+
+  async function probeAiSettings() {
+    if (settingsUI.probing) return;
+    const form = $('form[data-settings="ai"]');
+    if (!form) return;
+    const field = (name) => form.elements.namedItem(name);
+    const provider = String(field("provider")?.value || settingsSection("ai").provider || "builtin");
+    const body = { provider };
+    if (provider === "openai") {
+      const text = (name) => { const el = field(name); return el ? String(el.value || "").trim() : undefined; };
+      const number = (name) => { const el = field(name); if (!el || el.disabled) return undefined; const value = el.valueAsNumber; return Number.isFinite(value) ? value : undefined; };
+      const base_url = text("base_url"); if (base_url !== undefined) body.base_url = base_url;
+      const model = text("model"); if (model !== undefined) body.model = model;
+      const api_key_env = text("api_key_env"); if (api_key_env !== undefined) body.api_key_env = api_key_env;
+      const timeout_secs = number("timeout_secs"); if (timeout_secs !== undefined) body.timeout_secs = timeout_secs;
+      const temperature = number("temperature"); if (temperature !== undefined) body.temperature = temperature;
+      const reasoning_effort = text("reasoning_effort"); if (reasoning_effort !== undefined) body.reasoning_effort = reasoning_effort;
+      const sendTemp = field("send_temperature"); if (sendTemp) body.send_temperature = Boolean(sendTemp.checked);
+    }
+    const seq = (settingsUI.probeSeq || 0) + 1;
+    settingsUI.probeSeq = seq;
+    settingsUI.probing = true;
+    settingsUI.probe = null;
+    refreshAiProbe();
+    try {
+      const result = await api("/api/settings/ai/test", { method: "POST", body });
+      if (settingsUI.probeSeq !== seq) return;
+      settingsUI.probe = result || { ok: false, status: "invalid_response", detail: "服务未返回测试结果。", tools_status: "skipped" };
+    } catch (error) {
+      if (settingsUI.probeSeq !== seq) return;
+      settingsUI.probe = { ok: false, status: "error", detail: error.message || String(error), tools_status: "skipped" };
+    } finally {
+      if (settingsUI.probeSeq === seq) {
+        settingsUI.probing = false;
+        refreshAiProbe();
+      }
+    }
+  }
+
   document.addEventListener("click", async (event) => {
     if (event.target.closest("#refresh-btn") && STATE.route.view === "settings" && !settingsUI.saving && !settingsUI.previewing) {
       await loadSettings();
@@ -669,6 +828,9 @@
         $(`#settings-${key}`).outerHTML = settingsForm(key);
         break;
       case "settings-preview": await auditionSettings(); break;
+      case "settings-secret-save": await saveSettingsSecret(button); break;
+      case "settings-secret-clear": await clearSettingsSecret(button); break;
+      case "settings-ai-test": await probeAiSettings(); break;
       case "voice-job-advance": await advanceSettingsVoiceJob(); break;
       case "voice-choice": await decideSettingsVoiceJob(button); break;
       case "diagnostic-refresh":

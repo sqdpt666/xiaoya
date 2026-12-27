@@ -2251,3 +2251,15 @@ button:focus:not(:focus-visible), a:focus:not(:focus-visible) { outline: none; }
   .kb-grid { grid-template-columns: 1fr; }
   .asset-scope-filter .select-wrap { min-width: 160px; }
 }
+
+/* First-run checklist on the overview. */
+.first-run { margin-bottom: 16px; }
+.first-run-rows { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 2px; }
+.first-run-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.first-run-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber, #c78a1d); }
+.first-run-copy { flex: 1 1 260px; min-width: 0; }
+.first-run-copy strong { display: block; font-size: 13px; }
+.first-run-copy p { margin: 2px 0 0; font-size: 12px; line-height: 1.65; color: var(--muted, #6b6b6b); }
+
+.first-run-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.first-run-actions .btn { white-space: nowrap; }

@@ -201,6 +201,8 @@ fn scene(headline: &str, narration: String, kind: &str, points: Vec<String>) -> 
         visual_kind: Some(kind.into()),
         visual_points: points,
         b_roll_query: None,
+        image_prompt: None,
+        source_refs: Vec::new(),
     }
 }
 
@@ -484,6 +486,7 @@ mod tests {
             duration_secs: 45,
             brief: None,
             revision: None,
+            asset_inventory: None,
         }
     }
 

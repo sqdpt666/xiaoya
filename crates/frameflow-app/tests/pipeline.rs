@@ -452,8 +452,10 @@ console.log(JSON.stringify({ status: 'submitted', remote_id: 'mock-multi', url: 
         "both configured accounts should be auto-registered"
     );
 
-    // Creation without at least one Douyin account must be rejected before any files are written.
-    let missing = service
+    // Creation without a Douyin account is allowed: the project is local-only
+    // (produce + export). Publishing still requires binding an account first
+    // (`prepare_publications_locked` rejects an empty target list).
+    let local_only = service
         .create_project(CreateProjectRequest {
             topic: "无归属账号".into(),
             slug: Some("no-account".into()),
@@ -467,9 +469,9 @@ console.log(JSON.stringify({ status: 'submitted', remote_id: 'mock-multi', url: 
             direction: None,
         })
         .await
-        .unwrap_err();
-    assert!(matches!(missing, FrameError::Validation(_)));
-    assert!(!service.project_directory("no-account").unwrap().exists());
+        .unwrap();
+    assert!(local_only.target_account_ids.is_empty());
+    assert!(service.project_directory("no-account").unwrap().exists());
 
     let project = service
         .create_project(CreateProjectRequest {

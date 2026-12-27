@@ -78,6 +78,64 @@ fn voice_cache_sidecar_ready(provider: TtsProviderKind, viseme_path: &Path) -> b
         || std::fs::metadata(viseme_path).map(|m| m.is_file() && m.len() > 0).unwrap_or(false)
 }
 
+/// Hash of exactly what is spoken, in order. Presentation-only edits (title,
+/// cover, visual binding, layout hints, BGM) leave this unchanged, so they do
+/// not trigger a new voice synthesis.
+pub(crate) fn voice_script_hash(script: &Script) -> Result<String> {
+    let spoken: Vec<Value> = script
+        .scenes
+        .iter()
+        .map(|scene| json!({"id": scene.id, "narration": scene.narration.trim()}))
+        .collect();
+    stable_json_hash(&spoken)
+}
+
+/// True when two scripts say exactly the same thing in the same order. Visual
+/// fields, titles and cover copy are deliberately ignored.
+fn narration_unchanged(previous: &Script, current: &Script) -> bool {
+    previous.scenes.len() == current.scenes.len()
+        && previous
+            .scenes
+            .iter()
+            .zip(current.scenes.iter())
+            .all(|(a, b)| a.id == b.id && a.narration.trim() == b.narration.trim())
+}
+
+/// Copy presentation fields from the current script onto a timeline whose
+/// narration (timings and subtitle cues) is still valid.
+fn refresh_timeline_presentation(timeline: &mut Timeline, script: &Script) {
+    if timeline.scenes.len() != script.scenes.len() {
+        return;
+    }
+    for (timed, scene) in timeline.scenes.iter_mut().zip(script.scenes.iter()) {
+        timed.headline = scene.headline.clone();
+        timed.subheadline = scene.subheadline.clone();
+        timed.visual_asset = scene.visual_asset.clone();
+        timed.accent = scene.accent.clone();
+        timed.visual_kind = scene.visual_kind.clone();
+        timed.visual_points = scene.visual_points.clone();
+        timed.b_roll_query = scene.b_roll_query.clone();
+    }
+}
+
+/// Clear everything derived from the rendered picture (and its review) while
+/// keeping a still-valid voice track, timeline and audio artifact. Used when
+/// only presentation fields changed and the narration is byte-identical.
+fn invalidate_picture(project: &mut Project) {
+    project.qa = None;
+    project.fingerprints.render = None;
+    project.artifacts.video = None;
+    project.artifacts.cover = None;
+    project.artifacts.subtitles = None;
+    project.artifacts.package = None;
+    project.review = review_after_content_change(&project.review);
+    project.stage = if project.timeline.is_some() {
+        Stage::Voiced
+    } else {
+        Stage::Scripted
+    };
+}
+
 fn viseme_event_count(path: &Path) -> usize {
     std::fs::read_to_string(path)
         .ok()
@@ -110,6 +168,41 @@ fn asset_credit_label(license: Option<&str>, source_url: Option<&str>) -> Option
     }
     Some(label)
 }
+
+/// Short provenance/type description of a bound asset for the AI pre-review
+/// prompt, e.g. `AI 生成视频「AI 生视频 · 雨天公交站」`. Lets the reviewer flag
+/// scenes that claim real footage/tests while only binding generated art.
+fn asset_review_label(asset: &Asset) -> String {
+    let kind = match asset.kind {
+        AssetKind::Image => "图片",
+        AssetKind::Video => "视频",
+        AssetKind::Audio => "音频",
+        AssetKind::Music => "音乐",
+        AssetKind::Document => "文档",
+        AssetKind::Other => "文件",
+    };
+    let ai_generated = asset.tags.iter().any(|tag| tag == "AI生成");
+    let origin = if ai_generated {
+        "AI 生成"
+    } else if asset.tags.iter().any(|tag| tag == "能力接入") {
+        "能力接入"
+    } else {
+        "本地登记"
+    };
+    let name: String = asset.name.chars().take(24).collect();
+    let tags: Vec<&str> = asset
+        .tags
+        .iter()
+        .map(String::as_str)
+        .filter(|tag| !matches!(*tag, "AI生成" | "能力接入" | "允许托管使用" | "允许画面展示" | "场景生成") && !tag.starts_with("模型："))
+        .take(4)
+        .collect();
+    if tags.is_empty() {
+        format!("{origin}{kind}「{name}」")
+    } else {
+        format!("{origin}{kind}「{name}」标签：{}", tags.join("、"))
+    }
+}
 const SUPPORTED_THEMES: [&str; 3] = ["midnight", "paper", "ember"];
 
 /// Shared application facade for the CLI, the HTTP workbench and the MCP server.
@@ -124,6 +217,8 @@ pub struct StudioService {
     pub(crate) preview_lock: tokio::sync::Mutex<()>,
     /// Only one one-click interest-card CLI installation may run at a time.
     pub(crate) interest_card_install_lock: tokio::sync::Mutex<()>,
+    /// Only one FFmpeg/FFprobe download-and-extract may run at a time.
+    pub(crate) engine_install_lock: tokio::sync::Mutex<()>,
     /// One async lock per TikHub cache key: concurrent identical queries in
     /// this process wait, re-check the SQLite cache and make only one paid call.
     tikhub_inflight: tokio::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
@@ -131,6 +226,9 @@ pub struct StudioService {
     /// memory only: liveness must be observed, never inferred from an old
     /// checkpoint left on disk by a previous run.
     pub(crate) mandate_runs: std::sync::Mutex<HashMap<String, crate::mandates::MandateRun>>,
+    /// Generation jobs whose worker is executing in this process right now.
+    /// Prevents two workers from polling/downloading the same job at once.
+    pub(crate) generation_runs: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 impl StudioService {
@@ -168,8 +266,10 @@ impl StudioService {
             store,
             preview_lock: tokio::sync::Mutex::new(()),
             interest_card_install_lock: tokio::sync::Mutex::new(()),
+            engine_install_lock: tokio::sync::Mutex::new(()),
             tikhub_inflight: tokio::sync::Mutex::new(HashMap::new()),
             mandate_runs: std::sync::Mutex::new(HashMap::new()),
+            generation_runs: std::sync::Mutex::new(std::collections::HashSet::new()),
         };
         service.sync_configured_accounts()?;
         Ok(service)
@@ -864,6 +964,42 @@ impl StudioService {
             topic.push_str(&spec.material);
         }
         let audience = if spec.audience.is_empty() { "普通观众" } else { spec.audience.as_str() };
+        // The writing prompt tells the model to fill b_roll_query with words
+        // that exist in the local library. Give it a bounded, name/tag-only
+        // inventory of what actually exists; never send asset bytes.
+        let asset_inventory = if cfg.ai.provider == AiProviderKind::Builtin {
+            None
+        } else {
+            let assets = self.available_assets_for_project(id)?;
+            let lines: Vec<String> = assets
+                .iter()
+                .filter(|asset| {
+                    matches!(asset.kind, AssetKind::Image | AssetKind::Video)
+                        && asset.license.as_deref().is_some_and(|license| !license.trim().is_empty())
+                })
+                .take(60)
+                .map(|asset| {
+                    let kind = if asset.kind == AssetKind::Video { "视频" } else { "图片" };
+                    let tags: Vec<&str> = asset
+                        .tags
+                        .iter()
+                        .map(String::as_str)
+                        .filter(|tag| !matches!(*tag, "允许托管使用" | "允许画面展示"))
+                        .take(6)
+                        .collect();
+                    format!("- {}（{}）标签：{}", asset.name, kind, tags.join("、"))
+                })
+                .collect();
+            if lines.is_empty() {
+                None
+            } else {
+                Some(format!(
+                    "本项目当前可用的本地素材（只有名称、类型和标签，共 {} 条）。b_roll_query 与镜头画面描述优先采用清单里真实存在的对象或动作；清单里没有的，就写一个具体的通用对象，不要编造素材名或素材 ID。\n{}",
+                    lines.len(),
+                    lines.join("\n")
+                ))
+            }
+        };
         let mut script = service
             .generate_for_project(
                 &project,
@@ -873,6 +1009,7 @@ impl StudioService {
                     duration_secs: spec.duration_secs.unwrap_or(35),
                     brief: brief.clone(),
                     revision,
+                    asset_inventory,
                 },
                 &cfg.policy,
                 knowledge_context.as_deref(),
@@ -1052,10 +1189,20 @@ impl StudioService {
         }
         let now = now_rfc3339();
         project.name = script.title.clone();
+        let previous_script = project.script.clone();
         if project.script.as_ref() != Some(&script) { project.visual_matches.clear(); }
         project.script = Some(script);
-        reset_downstream(&mut project);
-        project.stage = Stage::Scripted;
+        let presentation_only = previous_script
+            .as_ref()
+            .is_some_and(|old| narration_unchanged(old, project.script.as_ref().expect("script set above")));
+        if presentation_only {
+            // Same spoken words: keep the voice track and timeline, only the
+            // picture/review/package derived from them become stale.
+            invalidate_picture(&mut project);
+        } else {
+            reset_downstream(&mut project);
+            project.stage = Stage::Scripted;
+        }
         // Editorial revisions do not turn a generated draft into a manual
         // import. Preserve its source attribution, or record one for a genuinely
         // hand-authored/imported script that has no generation history yet.
@@ -1070,6 +1217,44 @@ impl StudioService {
         self.store
             .audit("script.updated", "project", id, json!({}))?;
         Ok(project)
+    }
+
+    /// Bind a freshly generated image/video to one scene, but only when the
+    /// script is still at the revision the user clicked "generate" on. The
+    /// narration did not change, so the voice track and timeline are kept;
+    /// only picture-derived artifacts and the review are invalidated.
+    pub(crate) fn bind_scene_visual(
+        &self,
+        project_id: &str,
+        scene_id: &str,
+        asset_id: &str,
+        expected_revision: &str,
+    ) -> Result<bool> {
+        let _writer = self.project_writer(project_id, true)?;
+        let mut project = self.load_project(project_id)?;
+        if project.content_revision()? != expected_revision {
+            return Ok(false);
+        }
+        let Some(script) = project.script.as_mut() else {
+            return Ok(false);
+        };
+        let Some(scene) = script.scenes.iter_mut().find(|scene| scene.id == scene_id) else {
+            return Ok(false);
+        };
+        if scene.visual_asset.as_deref() == Some(asset_id) {
+            return Ok(true);
+        }
+        scene.visual_asset = Some(asset_id.to_string());
+        scene.visual_kind = Some("demo".into());
+        invalidate_picture(&mut project);
+        self.save_project(&mut project)?;
+        self.store.audit(
+            "script.visual_bound",
+            "project",
+            project_id,
+            json!({"scene_id": scene_id, "asset_id": asset_id, "source": "generated"}),
+        )?;
+        Ok(true)
     }
 
     // ---------------------------------------------------------------------
@@ -1119,8 +1304,12 @@ impl StudioService {
         )?;
         let directory = self.project_directory(id)?;
         let script_hash = stable_json_hash(&script)?;
+        // Voice identity covers only what is actually spoken. Title, cover,
+        // visual binding and other presentation edits must not re-synthesize
+        // (and re-pay for) the whole narration.
+        let voice_text_hash = voice_script_hash(&script)?;
         let voice_fp = stable_json_hash(&voice_fingerprint_input(
-            &script_hash,
+            &voice_text_hash,
             &cfg.tts,
             project.style.fps,
         ))?;
@@ -1131,7 +1320,7 @@ impl StudioService {
             .as_ref()
             .map(|timeline| {
                 timeline.voice_fingerprint == voice_fp
-                    && timeline.script_hash == script_hash
+                    && timeline.script_hash == voice_text_hash
                     && timeline.fps == project.style.fps
                     && timeline.width == project.style.width
                     && timeline.height == project.style.height
@@ -1142,19 +1331,23 @@ impl StudioService {
             && voice_cache_sidecar_ready(cfg.tts.provider, &viseme_path);
         let voice_reused = !force && voice_cache_ok;
         if !voice_reused {
-            let timeline = if cfg.tts.provider == TtsProviderKind::Jianying {
+            let mut timeline = if cfg.tts.provider == TtsProviderKind::Jianying {
                 self.assemble_jianying_production_timeline(
                     &project,
                     &script,
+                    // Jianying production jobs are registered under the full
+                    // script hash (one confirmation per scene); keep that key
+                    // for lookup, then store the narration-only hash below.
                     &script_hash,
                     &voice_fp,
                     &cfg.tts,
                     &media,
                 )?
             } else {
-                self.synthesize_voice(&project, &script, &script_hash, &voice_fp, &cfg.tts, &media)
+                self.synthesize_voice(&project, &script, &voice_text_hash, &voice_fp, &cfg.tts, &media)
                     .await?
             };
+            timeline.script_hash = voice_text_hash.clone();
             project.timeline = Some(timeline);
             project.artifacts = ArtifactPaths {
                 voice: Some("audio/voice.wav".into()),
@@ -1175,15 +1368,19 @@ impl StudioService {
             )?;
         }
 
-        let timeline = project
+        let mut timeline = project
             .timeline
             .clone()
             .ok_or_else(|| FrameError::Conflict("缺少配音时间轴，请重新执行制作。".into()))?;
-        if timeline.script_hash != script_hash {
+        if timeline.script_hash != voice_text_hash {
             return Err(FrameError::Conflict(
                 "时间轴与当前脚本不一致，请重新执行制作以刷新配音。".into(),
             ));
         }
+        // The cached timeline still carries the previous scene presentation.
+        // Refresh headline/visual fields from the current script; timings and
+        // subtitle cues stay valid because the narration did not change.
+        refresh_timeline_presentation(&mut timeline, &script);
         if !voice_path.is_file() {
             return Err(FrameError::Conflict(
                 "配音文件不存在，请使用 --force 重新生成配音。".into(),
@@ -1191,6 +1388,19 @@ impl StudioService {
         }
         let (assets, clips) = self.resolve_scene_assets(&project, &timeline)?;
         let asset_credits = self.resolve_asset_credits(&timeline)?;
+        // AI-generated clips are looped by the renderer to fill their scene;
+        // manually supplied footage keeps the trim-then-hold behaviour.
+        let ai_clips: HashSet<String> = clips
+            .iter()
+            .filter(|id| {
+                self.store
+                    .get_asset(id)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|asset| asset.tags.iter().any(|tag| tag == "AI生成"))
+            })
+            .cloned()
+            .collect();
         let bgm = self.resolve_bgm(&project)?;
         let edit = project.creative.as_ref().and_then(|b| b.edit_style);
         let presenter = project.creative.as_ref().and_then(|b| b.presenter);
@@ -1254,6 +1464,7 @@ impl StudioService {
                 assets: &assets,
                 asset_credits: &asset_credits,
                 clips: &clips,
+                ai_clips: &ai_clips,
                 video: &cfg.video,
             })?;
             let cover_path = directory.join("cover.png");
@@ -1274,13 +1485,21 @@ impl StudioService {
                     c.detail.push_str(" 当前选择了静音旁白，请确认配乐是否符合预期。");
                 }
             }
-            let spans = visual_spans(&picture.scenes, &clips, &self.clip_lengths(&clips)?, presenter);
+            let spans = visual_spans(&picture.scenes, &clips, &ai_clips, &self.clip_lengths(&clips)?, presenter);
             let frozen: f64 = spans.iter().filter(|s| s.kind == "freeze").map(|s| s.end_sec - s.start_sec).sum();
             if frozen >= 1.5 {
                 signal_checks.push(QaCheck {
                     id: "clip_hold".into(), label: "素材尾帧停留".into(), passed: false,
                     severity: QaSeverity::Warning,
                     detail: format!("按素材时长估计，约 {frozen:.1} 秒使用末帧定格。请补充对应动作的素材，或试剪后回看。"),
+                });
+            }
+            let looped: f64 = spans.iter().filter(|s| s.kind == "video_loop").map(|s| s.end_sec - s.start_sec).sum();
+            if looped > 0.5 {
+                signal_checks.push(QaCheck {
+                    id: "ai_clip_loop".into(), label: "AI 视频循环使用".into(), passed: true,
+                    severity: QaSeverity::Info,
+                    detail: format!("约 {looped:.1} 秒由 AI 生成视频循环补齐（不再定格末帧）。请回看循环接缝是否自然；如明显，可在分镜里缩短这一幕或重新生成更长的镜头。"),
                 });
             }
             if presenter == Some(frameflow_core::models::PresenterKind::Mascot) {
@@ -1443,7 +1662,28 @@ impl StudioService {
         let hash = self.review_subject_hash(&project)?;
         let cfg = self.cfg();
         let service = ReviewService::new(&cfg.ai)?;
-        let ai = service.review(&project, &cfg.policy, &hash).await?;
+        // Tell the reviewer what kind of material each scene actually binds
+        // (AI-generated image/video, locally registered footage, ...), so it
+        // can flag "claims real footage but only binds generated art".
+        let scene_assets: HashMap<String, String> = project
+            .script
+            .as_ref()
+            .map(|script| {
+                script
+                    .scenes
+                    .iter()
+                    .filter_map(|scene| scene.visual_asset.as_deref())
+                    .filter_map(|id| {
+                        self.store
+                            .get_asset(id)
+                            .ok()
+                            .flatten()
+                            .map(|asset| (id.to_string(), asset_review_label(&asset)))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let ai = service.review(&project, &cfg.policy, &hash, &scene_assets).await?;
         let risk_level = ai.risk_level.clone();
         let provider = ai.provider.clone();
         let kept_feedback = project.review.last_rejection.clone();
@@ -2944,11 +3184,9 @@ impl StudioService {
     }
 
     fn validate_target_accounts(&self, account_ids: &[String]) -> Result<Vec<String>> {
-        if account_ids.is_empty() {
-            return Err(FrameError::Validation(
-                "创建项目时必须指定至少一个归属抖音账号（可以多选）。".into(),
-            ));
-        }
+        // An empty list is valid: a local-only project that is produced and
+        // exported without publishing. `prepare_project_publications` still
+        // refuses to publish until at least one account is bound.
         let mut out = Vec::new();
         for raw in account_ids {
             let id = raw.trim();
@@ -2972,11 +3210,6 @@ impl StudioService {
             if !out.contains(&account.id) {
                 out.push(account.id);
             }
-        }
-        if out.is_empty() {
-            return Err(FrameError::Validation(
-                "创建项目时必须指定至少一个归属抖音账号（可以多选）。".into(),
-            ));
         }
         if out.len() > 20 {
             return Err(FrameError::Validation(
@@ -4086,6 +4319,7 @@ fn build_style(config: &AppConfig, request: &CreateProjectRequest) -> Result<Sty
         fps,
         accent: None,
         bgm_asset_id: None,
+        visual_style: frameflow_core::models::VisualStyle::Auto,
     })
 }
 
@@ -4136,6 +4370,8 @@ fn persisted_script(script: &mut Script, brief: Option<&frameflow_core::editoria
                 visual_kind: Some("quote".into()),
                 visual_points: vec!["人机协作".into(), "人来把关".into()],
                 b_roll_query: None,
+                image_prompt: None,
+                source_refs: Vec::new(),
             });
         }
     }
@@ -5003,7 +5239,7 @@ fn evaluate_qa(
 
 // The renderer restarts each video at zero, then holds its last frame.
 // This measures source availability, not actual motion or semantic relevance.
-fn visual_spans(scenes: &[frameflow_core::models::TimedScene], clips: &HashSet<String>, lengths: &HashMap<String, f64>, presenter: Option<frameflow_core::models::PresenterKind>) -> Vec<frameflow_core::models::VisualSpan> {
+fn visual_spans(scenes: &[frameflow_core::models::TimedScene], clips: &HashSet<String>, ai_clips: &HashSet<String>, lengths: &HashMap<String, f64>, presenter: Option<frameflow_core::models::PresenterKind>) -> Vec<frameflow_core::models::VisualSpan> {
     use frameflow_core::models::VisualSpan;
     let mut spans = Vec::new();
     let mut add = |start_sec: f64, end_sec: f64, kind: &str| {
@@ -5018,7 +5254,7 @@ fn visual_spans(scenes: &[frameflow_core::models::TimedScene], clips: &HashSet<S
                 Some(len) => {
                     let boundary = (start + len).min(end);
                     add(start, boundary, "video");
-                    add(boundary, end, "freeze");
+                    add(boundary, end, if ai_clips.contains(id) { "video_loop" } else { "freeze" });
                 }
                 None => add(start, end, "unknown"),
             },
@@ -5066,13 +5302,13 @@ mod visual_direction_tests {
         clip.start_sec = 5.;
         clip.end_sec = 11.;
         let clips = ["v".into()].into_iter().collect();
-        let spans = super::visual_spans(std::slice::from_ref(&clip), &clips, &[("v".into(), 2.)].into(), None);
+        let spans = super::visual_spans(std::slice::from_ref(&clip), &clips, &std::collections::HashSet::new(), &[("v".into(), 2.)].into(), None);
         assert_eq!(spans.len(), 2);
         assert_eq!((spans[0].kind.as_str(),spans[0].start_sec,spans[0].end_sec), ("video",5.,7.));
         assert_eq!((spans[1].kind.as_str(),spans[1].start_sec,spans[1].end_sec), ("freeze",7.,11.));
-        let unknown = super::visual_spans(std::slice::from_ref(&clip), &clips, &Default::default(), None);
+        let unknown = super::visual_spans(std::slice::from_ref(&clip), &clips, &std::collections::HashSet::new(), &Default::default(), None);
         assert_eq!(unknown[0].kind, "unknown");
-        let full = super::visual_spans(&[clip], &clips, &[("v".into(), 9.)].into(), None);
+        let full = super::visual_spans(&[clip], &clips, &std::collections::HashSet::new(), &[("v".into(), 9.)].into(), None);
         assert_eq!(full.len(), 1);
         assert_eq!(full[0].end_sec, 11.);
     }

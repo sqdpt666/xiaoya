@@ -123,7 +123,7 @@
       title: "这条视频要发到哪些抖音号？",
       lead: "一个项目可以属于一个或多个抖音号。",
       groups: [
-        { title: "选择规则", items: ["创建项目时至少选择一个账号，可多选。", "每个选中的账号会各自生成一条发布记录、各自确认。", "某个账号已提交，不会让另一个账号被跳过。"] },
+        { title: "选择规则", items: ["账号是可选的：不选=仅本地导出，制作与下载成片不受影响；要发布时再绑定即可。", "选择多个账号时，每个账号各自生成一条发布记录、各自确认。", "某个账号已提交，不会让另一个账号被跳过。"] },
         { title: "发布前", items: ["选择账号只决定视频要发给谁。", "在项目里核对成片、账号和可见范围。能否直接发布，还取决于该账号是否支持投稿。"] },
       ],
       tip: "归属账号可以在项目里调整，但会作废旧的审核与发布预审。",
@@ -1400,10 +1400,60 @@
     </a>`).join("")}</div>`;
   }
 
+  // First-run checklist: only real blockers/setup choices, not a tour. It
+  // disappears once the engine works and the first project exists; nothing is
+  // auto-installed or auto-purchased.
+  function firstRunChecklist() {
+    const checks = STATE.summary?.integrations || [];
+    const engine = checks.find((check) => check.id === "ffmpeg");
+    const engineOk = engine ? engine.status === "ready" : true;
+    const providers = STATE.summary?.providers || {};
+    const noProjects = !STATE.projects.length;
+    const rows = [];
+    if (!engineOk) {
+      rows.push({ label: "媒体引擎", state: "未就绪", detail: `${engine?.detail || "未检测到 FFmpeg / FFprobe。"} 可以一键下载并校验到当前工作区（约 170–180 MB），也可以自行安装后在「设置 → 引擎与字体」指定路径。`, href: "#/settings", cta: "手动指定路径", install: true });
+    }
+    if (noProjects && providers.ai === "builtin") {
+      rows.push({ label: "脚本模型", state: "离线提纲", detail: "当前是内置离线提纲：只给结构，不会针对题目写正文。想直接生成完整脚本，请在设置里选择「AI 写脚本（OpenAI 兼容）」或本机 CLI。", href: "#/settings", cta: "配置脚本模型" });
+    }
+    if (noProjects && providers.tts === "system") {
+      rows.push({ label: "配音", state: "系统离线语音", detail: "当前用 Windows 系统语音，适合离线试跑；发布前建议在设置里试听，视效果改用在线配音。", href: "#/settings", cta: "查看配音设置" });
+    }
+    if (!rows.length) return "";
+    return `<section class="panel first-run" aria-label="开始前检查">
+      <div class="panel-head"><div><span class="panel-kicker">GET READY</span><h2 class="panel-title panel-title-sm">开始前检查</h2></div><button class="btn btn-secondary btn-sm" type="button" data-action="health-details">运行诊断</button></div>
+      <div class="first-run-rows">${rows.map((row) => `<div class="first-run-row"><span class="first-run-dot" aria-hidden="true"></span><div class="first-run-copy"><strong>${esc(row.label)} · ${esc(row.state)}</strong><p>${esc(row.detail)}</p></div><div class="first-run-actions">${row.install ? `<button class="btn btn-primary btn-sm" type="button" data-action="install-ffmpeg">${icon("download")}一键下载并配置</button>` : ""}<a class="btn btn-secondary btn-sm" href="${row.href}">${esc(row.cta)}</a></div></div>`).join("")}</div>
+    </section>`;
+  }
+
+  function installFfmpeg(button) {
+    confirmDialog({
+      eyebrow: "FFMPEG",
+      title: "下载并配置 FFmpeg？",
+      lead: "将访问 GitHub 上的 FFmpeg-Builds 上游 Release，下载 Windows x64 LGPL 静态构建（约 170–180 MB）到当前工作区的 tools/ffmpeg 目录。",
+      note: "下载后会用 GitHub 公布的 SHA-256 摘要校验，再解压、运行 -version 验证并把路径写入设置；不会修改系统 PATH。网络较慢时可能需要几分钟，期间请不要关闭小芽。",
+      confirmLabel: "下载并配置",
+      onConfirm: async () => {
+        const original = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = `<span class="spinner"></span>正在下载并校验（约 1–3 分钟）…`;
+        try {
+          const data = await api("/api/engine/install", { method: "POST", body: {} });
+          toast(data?.report?.detail || "FFmpeg 已下载并配置。", "success", "媒体引擎已就绪");
+          await refreshAll(false);
+        } catch (error) {
+          toast(error.message || String(error), "error", "FFmpeg 安装失败");
+          button.disabled = false;
+          button.innerHTML = original;
+        }
+      },
+    });
+  }
+
   function renderOverview() {
     const summary = STATE.summary;
     if (!summary) return coverFallbackError(STATE.coreError || "尚未读取工作区数据");
-    if (!STATE.projects.length) return `<div class="overview-stack">${heroMarkup()}<a class="back-link" href="#/accounts">${icon('douyin')}已有抖音账号？扫码登录，查看自己的作品</a></div>`;
+    if (!STATE.projects.length) return `<div class="overview-stack">${heroMarkup()}${firstRunChecklist()}<a class="back-link" href="#/accounts">${icon('douyin')}已有抖音账号？扫码登录，查看自己的作品</a></div>`;
     const attentionEntries = projectAttentionList();
     const aiEntries = attentionEntries.filter((entry) => entry.note.owner === "ai");
     const humanEntries = attentionEntries.filter((entry) => entry.note.owner !== "ai");
@@ -1414,6 +1464,7 @@
       : `<div class="overview-projects-empty">${emptyStateHtml({ iconName: "video", kicker: "YOUR FIRST FILM", title: "从第一条视频开始", text: "从一个主题开始，或者先看一条示例。", actionsHtml: `<button class="btn btn-primary" type="button" data-action="new-project">${icon("plus")}新建项目</button><button class="btn btn-secondary" type="button" data-action="sample-run">${icon("play")}看示例如何诞生</button>`, overview: true })}</div>`;
     return `<div class="overview-stack">
       ${heroMarkup()}
+      ${firstRunChecklist()}
       <div class="studio-counts">
         <a href="#/projects" data-stat="projects">${icon('projects')}全部项目 <b>${projects.length}</b></a>
         <button type="button" class="studio-count-btn" data-stat="attention">${icon('pen')}等你处理 <b>${humanEntries.length}</b></button>
@@ -3054,8 +3105,8 @@
     const themes = Object.entries(THEME_INFO).map(([key, [name, desc]]) => `<label class="theme-option${key === "midnight" ? " is-selected" : ""}"><input type="radio" name="theme" value="${key}"${key === "midnight" ? " checked" : ""}><span class="theme-card"><span class="theme-swatch theme-swatch--${key}">Aa</span><span class="theme-info"><span class="theme-name-row"><span class="theme-name">${name}</span><span class="theme-dot">${icon("check")}</span></span><span class="theme-desc">${desc}</span></span></span></label>`).join("");
     const accountOptions = accounts.map((account) => `<label class="account-option"><input type="checkbox" name="target_accounts" value="${esc(account.id)}"><span class="account-option-check">${icon("check")}</span><span class="account-option-copy"><strong>${esc(account.display_name)}</strong><small>${accountChannel(account)}</small></span></label>`).join("");
     const accountField = accounts.length
-      ? `<div class="field"><div class="field-label-row"><span class="field-label">发布到哪些抖音号？<span class="field-req">选一个或多个</span></span>${helpButton("project-accounts")}</div><div class="account-options">${accountOptions}</div></div>`
-      : `<div class="field"><span class="field-label">发布到哪些抖音号？<span class="field-req">必选</span></span><div class="inline-alert inline-alert--warning form-account-empty">${icon("key")}<div class="inline-alert-copy"><strong class="inline-alert-title">还没有抖音账号</strong><p class="inline-alert-msg">先绑定一个，再创建项目。</p></div><a class="btn btn-primary btn-sm" href="#/accounts">添加账号 ${icon("arrow-right")}</a></div></div>`;
+      ? `<div class="field"><div class="field-label-row"><span class="field-label">发布到哪些抖音号？<span class="field-opt">可选 · 不选=仅本地导出</span></span>${helpButton("project-accounts")}</div><div class="account-options">${accountOptions}</div><p class="field-hint">不选账号也能创建和制作成片，只是不能在小芽内做发布预审；发布前再绑定即可。</p></div>`
+      : `<div class="field"><span class="field-label">发布到哪些抖音号？<span class="field-opt">可选 · 不选=仅本地导出</span></span><div class="inline-alert inline-alert--warning form-account-empty">${icon("key")}<div class="inline-alert-copy"><strong class="inline-alert-title">还没有绑定抖音账号</strong><p class="inline-alert-msg">可以先不绑定，直接做本地成片并导出；需要发布时再到「抖音」绑定账号。</p></div><a class="btn btn-secondary btn-sm" href="#/accounts">去绑定 ${icon("arrow-right")}</a></div></div>`;
     const body = `<div class="modal-form-shell">
       <form id="new-project-form" class="form-stack" novalidate>
         <div class="field"><label class="field-label" for="np-topic">这条视频想讲什么？<span class="field-req">必填</span></label><textarea class="text-area text-area--compact" id="np-topic" name="topic" maxlength="300" placeholder="例如：逆光拍人像，为什么脸总是黑的？" required></textarea></div>
@@ -3083,7 +3134,7 @@
       desc: "先确定观众和题材，再选择画面风格。创建不会发布。",
       size: "lg",
       body,
-      footer: `<button class="btn btn-secondary" type="button" data-action="close-modal">取消</button><button class="btn btn-primary" type="submit" form="new-project-form" id="np-submit"${accounts.length ? "" : " disabled"}>${icon("plus")}创建项目</button>`,
+      footer: `<button class="btn btn-secondary" type="button" data-action="close-modal">取消</button><button class="btn btn-primary" type="submit" form="new-project-form" id="np-submit">${icon("plus")}创建项目</button>`,
     });
     $('#np-submit').parentElement.insertAdjacentHTML('afterbegin','<div class="form-alert" id="np-alert" role="alert" style="flex:1 0 100%;max-height:15vh;overflow:auto" hidden></div>');
     $('#np-topic').focus();
@@ -3130,12 +3181,6 @@
     if (!topic) {
       showFormAlert("np-alert", "先写下这条视频想讲什么。");
       $("#np-topic")?.focus();
-      return;
-    }
-    if (!targetAccountIds.length) {
-      showFormAlert('np-alert', '请至少勾选一个抖音账号。创建项目不会发布视频。');
-      $('.account-options', form)?.scrollIntoView({block:'center'});
-      $('input[name=target_accounts]', form)?.focus({preventScroll:true});
       return;
     }
     if (slug && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(slug)) {
@@ -3764,6 +3809,7 @@
         }
         case "show-help": openHelpModal(actionEl.dataset.help || "quick-start"); break;
         case "health-details": openHealthModal(); break;
+        case "install-ffmpeg": installFfmpeg(actionEl); break;
         case "add-account": openAccountModal(); break;
         case "sync-douyin-account": await syncDouyinAccount(); break;
         case "edit-profile": editProfile(actionEl.dataset.id); break;

@@ -185,3 +185,8 @@
   .cap-strategy-options { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   .cap-strategy-card { padding: 16px; }
 }
+
+/* Optional in-app secret entry: stored in Windows Credential Manager, never in the workspace. */
+.cap-secret-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
+.cap-secret-row .field { flex: 1 1 280px; margin: 0; }
+.cap-secret-row .btn { min-height: 38px; }

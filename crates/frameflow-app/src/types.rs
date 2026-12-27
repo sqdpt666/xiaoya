@@ -1,5 +1,5 @@
 use frameflow_core::config::{AiProviderKind, ImageProtocol, ResearchSourceKind, TtsProviderKind, VideoProtocol};
-use frameflow_core::models::{Asset, AssetKind, AssetScope, Project, Script, Stage};
+use frameflow_core::models::{Asset, AssetKind, AssetScope, GenerationJob, Project, Script, Stage, VisualStyle};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -276,6 +276,22 @@ pub struct AiSettingsPatch {
     pub cli: Option<CliSettingsPatch>,
 }
 
+/// Draft values for the user-triggered "test connection & tool calls" probe in
+/// 设置 → 脚本写作. Nothing is saved; secrets are never part of this struct
+/// (only the env/credential name).
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiProbeRequest {
+    pub provider: Option<AiProviderKind>,
+    pub base_url: Option<String>,
+    pub model: Option<String>,
+    pub api_key_env: Option<String>,
+    pub timeout_secs: Option<u64>,
+    pub temperature: Option<f32>,
+    pub reasoning_effort: Option<String>,
+    pub send_temperature: Option<bool>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct TtsSettingsPatch {
@@ -429,6 +445,25 @@ pub struct DiscoveredMcpPrompt {
 #[serde(default, deny_unknown_fields)]
 pub struct GenerateMediaRequest {
     pub prompt: String,
+}
+
+/// Explicit, user-confirmed generation of one image/video for one scene.
+/// `scene_description` replaces only the subject block of the deterministic
+/// prompt; style/composition/prohibition rules are always appended server-side.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct SceneGenerateRequest {
+    /// `image` or `video`.
+    pub kind: String,
+    pub scene_description: Option<String>,
+    pub style: Option<VisualStyle>,
+    /// Must be true: the API refuses to start a paid call without it.
+    pub confirm_cost: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GenerationJobView {
+    pub job: GenerationJob,
 }
 
 #[derive(Debug, Clone, Serialize)]

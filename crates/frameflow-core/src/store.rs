@@ -1,6 +1,6 @@
 use crate::error::{FrameError, Result};
 use crate::models::{
-    Account, Asset, AssetFilter, AssetKind, AssetScope, KnowledgeEntry, Publication,
+    Account, Asset, AssetFilter, AssetKind, AssetScope, GenerationJob, KnowledgeEntry, Publication,
     PublishPlatform, PublishStatus, TikhubCacheEntry, Visibility,
 };
 use crate::util::{now_rfc3339, sha256_hex};
@@ -131,6 +131,26 @@ impl Store {
                 account TEXT NOT NULL, date TEXT NOT NULL, publication TEXT NOT NULL,
                 PRIMARY KEY(account,date,publication)
             );
+            CREATE TABLE IF NOT EXISTS media_generation_jobs (
+                id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL,
+                scene_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                protocol TEXT NOT NULL,
+                model TEXT NOT NULL,
+                prompt TEXT NOT NULL,
+                params_json TEXT NOT NULL,
+                style TEXT NOT NULL,
+                base_revision TEXT NOT NULL,
+                status TEXT NOT NULL,
+                remote_id TEXT,
+                asset_id TEXT,
+                error TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_generation_jobs_project
+                ON media_generation_jobs(project_id, created_at);
             INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('schema_version', '1');
             "#,
         )?;
@@ -810,6 +830,100 @@ fn map_publication(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<Publicati
 
 pub fn idempotency_key(platform: &str, snapshot_hash: &str) -> String {
     sha256_hex(format!("{platform}:{snapshot_hash}").as_bytes())
+}
+
+/// Statuses that still have (or can recover) a remote task. `submitting`
+/// without a remote id is handled separately by the recovery tick.
+impl Store {
+    pub fn upsert_generation_job(&self, job: &GenerationJob) -> Result<()> {
+        let conn = self.lock()?;
+        conn.execute(
+            r#"INSERT INTO media_generation_jobs
+               (id, project_id, scene_id, kind, protocol, model, prompt, params_json, style,
+                base_revision, status, remote_id, asset_id, error, created_at, updated_at)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+               ON CONFLICT(id) DO UPDATE SET
+                 protocol=excluded.protocol, model=excluded.model, prompt=excluded.prompt,
+                 params_json=excluded.params_json, style=excluded.style, status=excluded.status,
+                 remote_id=excluded.remote_id, asset_id=excluded.asset_id, error=excluded.error,
+                 updated_at=excluded.updated_at"#,
+            params![
+                job.id,
+                job.project_id,
+                job.scene_id,
+                job.kind,
+                job.protocol,
+                job.model,
+                job.prompt,
+                serde_json::to_string(&job.params).unwrap_or_else(|_| "null".into()),
+                job.style,
+                job.base_revision,
+                job.status,
+                job.remote_id,
+                job.asset_id,
+                job.error,
+                job.created_at,
+                job.updated_at,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_generation_job(&self, id: &str) -> Result<Option<GenerationJob>> {
+        let conn = self.lock()?;
+        let job = conn
+            .query_row(
+                "SELECT id, project_id, scene_id, kind, protocol, model, prompt, params_json,
+                        style, base_revision, status, remote_id, asset_id, error, created_at, updated_at
+                   FROM media_generation_jobs WHERE id = ?1",
+                [id],
+                map_generation_job,
+            )
+            .optional()?;
+        Ok(job)
+    }
+
+    /// Newest first. `active_only` keeps the recoverable statuses only.
+    pub fn list_generation_jobs(&self, project_id: Option<&str>, active_only: bool) -> Result<Vec<GenerationJob>> {
+        let conn = self.lock()?;
+        let sql = format!(
+            "SELECT id, project_id, scene_id, kind, protocol, model, prompt, params_json,
+                    style, base_revision, status, remote_id, asset_id, error, created_at, updated_at
+               FROM media_generation_jobs
+              WHERE (?1 IS NULL OR project_id = ?1)
+                AND (?2 = 0 OR status IN ('prepared','submitting','submitted','running','downloading'))
+              ORDER BY created_at DESC, rowid DESC"
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![project_id, if active_only { 1 } else { 0 }], map_generation_job)?;
+        let mut jobs = Vec::new();
+        for row in rows {
+            jobs.push(row?);
+        }
+        Ok(jobs)
+    }
+}
+
+fn map_generation_job(row: &rusqlite::Row<'_>) -> rusqlite::Result<GenerationJob> {
+    let params_json: String = row.get(7)?;
+    Ok(GenerationJob {
+        id: row.get(0)?,
+        project_id: row.get(1)?,
+        scene_id: row.get(2)?,
+        kind: row.get(3)?,
+        protocol: row.get(4)?,
+        model: row.get(5)?,
+        prompt: row.get(6)?,
+        params: serde_json::from_str(&params_json).unwrap_or(serde_json::Value::Null),
+        style: row.get(8)?,
+        base_revision: row.get(9)?,
+        status: row.get(10)?,
+        remote_id: row.get(11)?,
+        asset_id: row.get(12)?,
+        error: row.get(13)?,
+        created_at: row.get(14)?,
+        updated_at: row.get(15)?,
+    })
 }
 
 #[cfg(test)]

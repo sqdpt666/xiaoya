@@ -66,6 +66,19 @@ pub fn normalize_script(script: &mut Script) {
             .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
             .filter(|text| !text.is_empty())
             .map(|text| text.chars().take(80).collect());
+        scene.image_prompt = scene
+            .image_prompt
+            .take()
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|text| !text.is_empty())
+            .map(|text| text.chars().take(400).collect());
+        let mut refs: Vec<u32> = Vec::new();
+        for reference in scene.source_refs.drain(..) {
+            if !refs.contains(&reference) {
+                refs.push(reference);
+            }
+        }
+        scene.source_refs = refs;
     }
     for source in &mut script.sources {
         source.title = source.title.trim().to_string();

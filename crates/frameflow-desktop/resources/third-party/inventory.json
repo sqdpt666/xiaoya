@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "generated_at_utc": "2026-12-27T05:52:32.148095+00:00",
+  "generated_at_utc": "2026-12-27T13:32:40.940093+00:00",
   "platform": "x86_64-pc-windows-msvc",
-  "lock_sha256": "cd46fc8e2a5f629408f67f2bbd2faa138f12954e9cabee3b95a7e66410969985",
+  "lock_sha256": "a682afd7e528b87eb48bb61006e1534a583da60da3539115374510a0bac70a06",
   "generator": "scripts/third_party_notices.py",
   "generator_sha256": "cfbcf24c57e7e9d24a91381c03ddbaf276eaa0e2753c9e641ac077cbafa84ba4",
   "package_count": 354,

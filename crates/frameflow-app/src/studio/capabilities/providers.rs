@@ -82,7 +82,7 @@ pub(super) fn offline_config_check(
     result
 }
 
-fn value_id(value: &Value) -> Option<String> {
+pub(super) fn value_id(value: &Value) -> Option<String> {
     value
         .as_str()
         .map(str::trim)
@@ -100,7 +100,7 @@ fn poll_delay(started: Instant) -> Duration {
     }
 }
 
-fn aspect_ratio_from_size(size: &str) -> &'static str {
+pub(super) fn aspect_ratio_from_size(size: &str) -> &'static str {
     let Some((w, h)) = size.trim().split_once('x') else {
         return "1:1";
     };
@@ -135,11 +135,11 @@ fn size_short_side(size: &str) -> Option<u32> {
     Some(w.parse::<u32>().ok()?.min(h.parse::<u32>().ok()?))
 }
 
-fn minimax_resolution_for_size(size: &str) -> &'static str {
+pub(super) fn minimax_resolution_for_size(size: &str) -> &'static str {
     if size_short_side(size).is_some_and(|side| side >= 1080) { "1080P" } else { "768P" }
 }
 
-fn volc_resolution_for_size(size: &str) -> &'static str {
+pub(super) fn volc_resolution_for_size(size: &str) -> &'static str {
     match size_short_side(size) {
         Some(side) if side >= 1080 => "1080p",
         Some(side) if side >= 720 => "720p",
@@ -147,7 +147,7 @@ fn volc_resolution_for_size(size: &str) -> &'static str {
     }
 }
 
-fn minimax_error(payload: &Value, label: &str) -> Option<(String, String)> {
+pub(super) fn minimax_error(payload: &Value, label: &str) -> Option<(String, String)> {
     let raw = payload.pointer("/base_resp/status_code")?;
     let code = raw.as_i64().or_else(|| raw.as_str().and_then(|value| value.parse().ok()))?;
     if code == 0 {
@@ -164,7 +164,7 @@ fn minimax_error(payload: &Value, label: &str) -> Option<(String, String)> {
     Some((status.into(), format!("MiniMax {label}返回错误 {code}：{}", clean_text(message, 160))))
 }
 
-async fn download_generated_url(
+pub(super) async fn download_generated_url(
     client: &reqwest::Client,
     url: &str,
     label: &str,

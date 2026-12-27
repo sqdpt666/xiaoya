@@ -6,9 +6,9 @@
 //! 本 crate 不依赖 axum 或任何 HTTP 类型。
 
 use frameflow_app::{
-    AddAccountRequest, CreateProjectRequest, IngestAssetRequest, InterestCardActionRequest,
+    AddAccountRequest, AiProbeRequest, CreateProjectRequest, IngestAssetRequest, InterestCardActionRequest,
     GenerateMediaRequest, ImageModelPatch, KnowledgeSearchRequest, KnowledgeWriteRequest,
-    McpToolPatch, ResearchTrendRequest, SettingsPatch, StrategyRunRequest, StudioService,
+    McpToolPatch, ResearchTrendRequest, SceneGenerateRequest, SettingsPatch, StrategyRunRequest, StudioService,
     TikhubQueryRequest, UpdateAssetScopeRequest, VideoModelPatch,
 };
 use frameflow_core::config::TtsProviderKind;
@@ -208,6 +208,12 @@ struct ExecuteBody {
 }
 
 #[derive(Debug, Deserialize, Default)]
+struct SecretBody {
+    #[serde(default)]
+    value: String,
+}
+
+#[derive(Debug, Deserialize, Default)]
 struct AssetQuery {
     #[serde(default)]
     kind: Option<String>,
@@ -225,6 +231,15 @@ struct AssetQuery {
 struct KnowledgeQuery {
     #[serde(default)]
     project: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct GenerationJobsQuery {
+    #[serde(default)]
+    project: Option<String>,
+    /// `true` keeps only jobs that are still prepared/submitting/polling/downloading.
+    #[serde(default)]
+    active: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -389,7 +404,7 @@ pub async fn dispatch(
                     "ai": config.ai.provider,
                     "tts": config.tts.provider,
                     "missing_voice_key": config.tts.provider == TtsProviderKind::OpenAi
-                        && std::env::var(&config.tts.api_key_env).unwrap_or_default().trim().is_empty(),
+                        && frameflow_core::secrets::resolve(&config.tts.api_key_env).is_none(),
                 },
                 "accounts": accounts,
                 "bridge_accounts": service.config().publishers.external.accounts.iter()
@@ -448,6 +463,37 @@ pub async fn dispatch(
         }
         ("POST", ["api", "capabilities", "mcp", id, "test"]) => {
             ok_json(json!(service.test_mcp_tool(id).await?))
+        }
+        // Secrets written from the settings page go to the OS credential vault
+        // (environment variables still win). Values are write-only: no API
+        // response, audit detail or workspace file ever contains them.
+        ("PUT", ["api", "secrets", name]) => {
+            let name: &str = name;
+            let b: SecretBody = parse_body(body)?;
+            frameflow_core::secrets::store(name, &b.value)?;
+            service.store().audit("secret.stored", "secret", name, json!({"present": true}))?;
+            ok_json(json!({"name": name, "present": true}))
+        }
+        ("DELETE", ["api", "secrets", name]) => {
+            let name: &str = name;
+            frameflow_core::secrets::remove(name)?;
+            let present = frameflow_core::secrets::resolve(name).is_some();
+            service.store().audit("secret.removed", "secret", name, json!({"present": present}))?;
+            ok_json(json!({"name": name, "present": present}))
+        }
+        ("POST", ["api", "engine", "install"]) => {
+            // Explicit user action: download FFmpeg/FFprobe into the workspace
+            // from the upstream LGPL build, verify GitHub's SHA-256 digest,
+            // extract, validate and save the paths. Never runs automatically.
+            let report = service.install_ffmpeg_engine().await?;
+            ok_json(json!({"report": report}))
+        }
+        ("POST", ["api", "settings", "ai", "test"]) => {
+            // Test the unsaved draft AI settings: user-triggered, at most two
+            // tiny chat requests, nothing saved, key never echoed.
+            let request: AiProbeRequest = parse_body(body)?;
+            let result = service.probe_ai_settings(&request).await;
+            ok_json(json!(result))
         }
         ("PUT", ["api", "settings"]) => {
             let patch: SettingsPatch = parse_body(body)?;
@@ -760,6 +806,13 @@ pub async fn dispatch(
             let report = service.produce_project(id, b.force).await?;
             ok_json(json!({"report": report}))
         }
+        ("POST", ["api", "projects", id, "scenes", scene_id, "visual", "generate"]) => {
+            let id: &str = id;
+            let scene_id: &str = scene_id;
+            let request: SceneGenerateRequest = parse_body(body)?;
+            let job = service.start_scene_generation(id, scene_id, &request).await?;
+            ok_json(json!({"job": job}))
+        }
         ("POST", ["api", "projects", id, "repair"]) => {
             #[derive(Deserialize, Default)] struct RepairBody { #[serde(default)] actions: Option<Vec<String>> }
             let b: RepairBody = parse_body(body)?;
@@ -853,6 +906,31 @@ pub async fn dispatch(
             };
             let assets = service.list_assets(&filter)?;
             ok_json(json!({"assets": assets, "project": q.project}))
+        }
+        ("GET", ["api", "generation-jobs"]) => {
+            let q: GenerationJobsQuery = parse_query(query_string)?;
+            let project = q.project.as_deref().map(str::trim).filter(|value| !value.is_empty());
+            let active = matches!(q.active.as_deref(), Some("true" | "1" | "yes"));
+            let jobs = service.store().list_generation_jobs(project, active)?;
+            ok_json(json!({"jobs": jobs}))
+        }
+        ("GET", ["api", "generation-jobs", id]) => {
+            let id: &str = id;
+            let job = service
+                .store()
+                .get_generation_job(id)?
+                .ok_or_else(|| FrameError::NotFound(format!("生成任务 `{id}` 不存在。")))?;
+            ok_json(json!({"job": job}))
+        }
+        ("POST", ["api", "generation-jobs", id, "resume"]) => {
+            let id: &str = id;
+            let job = service.resume_generation_job(id).await?;
+            ok_json(json!({"job": job}))
+        }
+        ("POST", ["api", "generation-jobs", id, "cancel"]) => {
+            let id: &str = id;
+            let job = service.cancel_generation_job(id).await?;
+            ok_json(json!({"job": job}))
         }
         ("POST", ["api", "assets"]) => {
             let request: IngestAssetRequest = parse_body(body)?;

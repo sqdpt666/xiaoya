@@ -40,6 +40,10 @@ pub struct RenderVideoJob<'a> {
     /// a license and a source URL should have an entry.
     pub asset_credits: &'a HashMap<String, String>,
     pub clips: &'a std::collections::HashSet<String>,
+    /// Subset of `clips` that are AI-generated. These are looped to fill their
+    /// scene instead of freeze-framing the last frame. Manually supplied clips
+    /// keep the existing "trim, then hold last frame" behaviour.
+    pub ai_clips: &'a std::collections::HashSet<String>,
     pub video: &'a VideoConfig,
 }
 
@@ -935,10 +939,21 @@ impl MediaEngine {
                 if start >= end { continue; }
                 let input = n + 2 + usize::from(job.bgm.is_some()) + usize::from(has_sfx);
                 let frames = end - start;
+                let loops = job.ai_clips.contains(id);
+                if loops {
+                    // A generated clip is often shorter than the narrated
+                    // scene. Loop it instead of freezing its last frame.
+                    cmd.args(["-stream_loop", "-1"]);
+                }
                 cmd.args(["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm,avi", "-threads", "1", "-i"]).arg(&job.assets[id]);
                 let next = n + 1;
                 let (bw,bh) = ((w/6).max(32)&!1,(h/6).max(32)&!1);
-                graph.push_str(&format!(";[{input}:v:0]setpts=PTS-STARTPTS,fps={fps}:start_time=0,tpad=stop_mode=clone:stop={frames},trim=end_frame={frames},split=2[sharp{n}][soft{n}];\
+                let fill = if loops {
+                    format!("trim=end_frame={frames}")
+                } else {
+                    format!("tpad=stop_mode=clone:stop={frames},trim=end_frame={frames}")
+                };
+                graph.push_str(&format!(";[{input}:v:0]setpts=PTS-STARTPTS,fps={fps}:start_time=0,{fill},split=2[sharp{n}][soft{n}];\
                     [soft{n}]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},setsar=1,boxblur=10:2:5:2,eq=brightness=-0.14:saturation=0.65,scale={w}:{h}[wash{n}];\
                     [sharp{n}]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg{n}];\
                     [wash{n}][fg{n}]overlay=(W-w)/2:(H-h)/2:shortest=1,setpts=PTS+{start}/({fps}*TB)[clip{n}];\

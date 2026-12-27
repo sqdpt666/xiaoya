@@ -1,8 +1,8 @@
-小芽 · 视频创作 1.0.0 — THIRD-PARTY SOFTWARE NOTICES
+小芽 · 视频创作 1.1.0 — THIRD-PARTY SOFTWARE NOTICES
 ========================================================================
-生成时间（UTC）：2026-12-27T05:52:32.148095+00:00
+生成时间（UTC）：2026-12-27T13:32:40.940093+00:00
 平台范围：x86_64-pc-windows-msvc（Windows 桌面构建）
-来源：Cargo.lock（SHA-256 cd46fc8e2a5f629408f67f2bbd2faa138f12954e9cabee3b95a7e66410969985）与 cargo metadata 的已声明许可字段
+来源：Cargo.lock（SHA-256 a682afd7e528b87eb48bb61006e1534a583da60da3539115374510a0bac70a06）与 cargo metadata 的已声明许可字段
 第三方 Rust crate 数量：354（不含 8 个 workspace 内小芽自有 crate，它们声明为 MIT）
 
 重要说明

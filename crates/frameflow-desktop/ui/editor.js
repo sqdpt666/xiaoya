@@ -22,6 +22,13 @@
       }
     }
     const tracks = assets.filter(asset => ["audio", "music"].includes(asset.kind));
+    const SE_AI_STYLES = [["auto", "自动（随题材）"], ["photo", "纪实摄影"], ["illustration", "扁平编辑插画"], ["three_d", "柔和 3D 渲染"], ["cinematic", "电影感"]];
+    const projectStyle = project.style?.visual_style || "auto";
+    let jobs = [];
+    try {
+      const data = await api(`/api/generation-jobs?project=${encodeURIComponent(id)}`);
+      jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    } catch (_) { jobs = []; }
     const count = text => Array.from(text.trim()).length;
     const maxScenes = 24;
     const tagHint = policy.min_tags == null ? "默认 3–5 个" : `${policy.min_tags}–${policy.max_tags} 个`;
@@ -62,7 +69,22 @@
             ${field(`${key}-subheadline`, "画面副标题", scene.subheadline, { limit: 48, optional: true })}
             <div class="field"><label class="field-label" for="se-${key}-kind">画面呈现</label><select class="select-input" id="se-${key}-kind" name="visual_kind">${Object.entries({'':'自动',hook:'开场',steps:'步骤',compare:'双项对照',diagram:'关系图',number:'数字',checklist:'清单',quote:'引文',spotlight:'关键词',demo:'完整展示图片或视频'}).map(([k,v]) => `<option value="${k}"${scene.visual_kind === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
             ${field(`${key}-points`, '画面要点', (scene.visual_points || []).join('\n'), { rows: 3, optional: true, hint: '每行一项，最多三项，每项不超过 24 字。留空按旁白提取。' })}
+            ${field(`${key}-source-refs`, '依据来源序号', (scene.source_refs || []).join(' '), { optional: true, hint: '可选：本幕事实/数字对应「参考资料」里的第几条（如 1 2）。只用于追溯，不代表已核实。' })}
             <div class="se-image">${assetField(`${key}-image`, "图片或视频", images, scene.visual_asset, "使用主题背景")}<div class="se-thumb" hidden></div></div>
+            <div class="se-ai" data-se-ai>
+              <div class="se-ai-head"><strong>${icon("aperture")}AI 生成这一幕画面</strong><span>调用「能力接入」里启用并配置好密钥的模型，一次点击一次调用，可能计费。</span></div>
+              <div class="field"><label class="field-label" for="se-${key}-ai-prompt">画面描述 <span class="field-opt">可选 · 留空则从旁白与要点推导</span></label>
+                <textarea class="text-area" id="se-${key}-ai-prompt" data-se-ai-prompt rows="2" maxlength="600" placeholder="例如：雨天公交站台，一个人撑着蓝伞等车，暖色路灯">${esc(scene.image_prompt || "")}</textarea></div>
+              <div class="se-ai-row">
+                <label class="se-ai-confirm"><input type="checkbox" data-se-ai-confirm> 我知道这会真实调用服务商并可能产生费用</label>
+                <span class="se-ai-controls">
+                  <select class="select-input" data-se-ai-kind aria-label="生成类型"><option value="image">图片</option><option value="video">视频片段</option></select>
+                  <select class="select-input" data-se-ai-style aria-label="画面风格">${SE_AI_STYLES.map(([value, label]) => `<option value="${value}"${value === projectStyle ? " selected" : ""}>${label}</option>`).join("")}</select>
+                  <button type="button" class="btn btn-secondary btn-sm" data-se-action="ai-generate">${icon("aperture")}生成并绑定到本镜</button>
+                </span>
+              </div>
+              <p class="se-ai-status" data-se-ai-status role="status"></p>
+            </div>
           </div>
           ${field(`${key}-narration`, "旁白", scene.narration, { rows: 8, limit: 220, hint: "配音会朗读这段文字。" })}
         </div>
@@ -85,6 +107,7 @@
       size: "script-editor", eyebrow: "Script / Storyboard",
       title: project.script ? "编辑脚本与分镜" : "手写脚本与分镜",
       body: `<form id="script-editor-form" autocomplete="off" novalidate>
+        <section class="se-jobs" id="se-jobs" aria-live="polite" hidden></section>
         <div class="se-columns">
           <section class="se-stack"><h3>${icon("document")}发布文案</h3>
             ${field("title", "作品标题", original.title, { limit: policy.max_title_chars })}
@@ -172,6 +195,8 @@
             narration: value(`${key}-narration`), visual_asset: value(`${key}-image`) || null,
             visual_kind: value(`${key}-kind`) || null,
             visual_points: value(`${key}-points`).split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+            image_prompt: value(`${key}-ai-prompt`) || null,
+            source_refs: value(`${key}-source-refs`).split(/[\s,，、]+/).map(Number).filter(n => Number.isInteger(n) && n > 0),
           };
         }),
         sources: $$(".se-source", form).map(row => ({
@@ -186,6 +211,131 @@
     preview();
     $$('[name="visual_asset"]', form).forEach(thumbnail);
     const initial = JSON.stringify(payload());
+
+    // ---- Per-scene AI generation jobs (persisted server-side; resumed by polling) ----
+    const JOB_ACTIVE = new Set(["prepared", "submitting", "submitted", "running", "downloading"]);
+    const JOB_LABELS = { prepared: "准备中", submitting: "提交中", submitted: "已提交", running: "生成中", downloading: "下载中", succeeded: "已完成", failed: "失败", timeout: "等待超时", cancelled: "已停止关注", outcome_unknown: "结果未知" };
+    let jobTimer = null;
+    function upsertJob(job) {
+      if (!job || !job.id) return;
+      const index = jobs.findIndex(item => item.id === job.id);
+      if (index >= 0) jobs[index] = job; else jobs.unshift(job);
+    }
+    function jobSceneLabel(job) {
+      const index = (original.scenes || []).findIndex(scene => scene.id === job.scene_id);
+      return index >= 0 ? `第 ${index + 1} 幕` : "分镜";
+    }
+    function renderJobs() {
+      const host = $("#se-jobs", form);
+      if (!host) return;
+      const visible = jobs.filter(job => JOB_ACTIVE.has(job.status) || (job.remote_id && job.status !== "succeeded" && job.status !== "cancelled")).slice(0, 6);
+      host.hidden = !visible.length;
+      if (!visible.length) { host.replaceChildren(); return; }
+      host.innerHTML = `<h4>${icon("clock")}生成任务</h4>${visible.map(job => {
+        const resumable = Boolean(job.remote_id) && job.status !== "succeeded" && job.status !== "cancelled";
+        return `<div class="se-job">
+          <div class="se-job-copy"><strong>${esc(jobSceneLabel(job))} · ${job.kind === "video" ? "视频" : "图片"} · ${esc(job.model || "")}</strong>
+            <span class="se-job-status is-${esc(job.status)}">${esc(JOB_LABELS[job.status] || job.status)}</span>
+            ${job.error ? `<small>${esc(String(job.error).slice(0, 180))}</small>` : ""}</div>
+          <div class="se-job-actions">
+            ${resumable ? `<button type="button" class="btn btn-secondary btn-sm" data-se-job="resume" data-job-id="${esc(job.id)}">继续查询</button>` : ""}
+            ${JOB_ACTIVE.has(job.status) ? `<button type="button" class="btn btn-ghost btn-sm" data-se-job="cancel" data-job-id="${esc(job.id)}">停止关注</button>` : ""}
+          </div></div>`;
+      }).join("")}`;
+    }
+    function adoptJobAsset(job) {
+      if (!job || !job.asset_id) return false;
+      const row = $$(".se-scene", list).find(item => original.scenes[item.dataset.seKey]?.id === job.scene_id);
+      if (!row) return false;
+      const select = $('[name="visual_asset"]', row);
+      if (!select) return false;
+      if (!Array.from(select.options).some(option => option.value === job.asset_id)) {
+        select.add(new Option(`AI 生成素材 · ${job.asset_id}`, job.asset_id, false, false));
+        images.push({ id: job.asset_id, name: `AI 生成素材 · ${job.asset_id}`, kind: job.kind === "video" ? "video" : "image", license: "AI 生成" });
+      }
+      select.value = job.asset_id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      const kindSelect = $(`#se-${row.dataset.seKey}-kind`, form);
+      if (kindSelect) kindSelect.value = "demo";
+      const key = row.dataset.seKey;
+      if (original.scenes[key]) { original.scenes[key].visual_asset = job.asset_id; original.scenes[key].visual_kind = "demo"; }
+      return true;
+    }
+    async function refreshJobs() {
+      jobTimer = null;
+      if (!form.isConnected) return;
+      let adopted = false;
+      try {
+        const data = await api(`/api/generation-jobs?project=${encodeURIComponent(id)}`);
+        const fresh = Array.isArray(data.jobs) ? data.jobs : [];
+        for (const job of fresh) {
+          const before = jobs.find(item => item.id === job.id);
+          if (job.status === "succeeded" && job.asset_id && (!before || before.status !== "succeeded")) {
+            if (adoptJobAsset(job)) adopted = true;
+          }
+        }
+        jobs = fresh;
+        renderJobs();
+      } catch (_) { /* keep polling; a transient API error must not hide the job */ }
+      if (adopted) toast("AI 画面已生成并绑定到本镜。保存脚本后重新制作即可预览。", "success", "生成完成");
+      schedulePoll();
+    }
+    function schedulePoll() {
+      if (jobTimer) clearTimeout(jobTimer);
+      jobTimer = null;
+      if (!form.isConnected) return;
+      if (!jobs.some(job => JOB_ACTIVE.has(job.status))) return;
+      jobTimer = setTimeout(refreshJobs, 1500);
+    }
+    async function startAiGeneration(row) {
+      const status = $("[data-se-ai-status]", row);
+      const confirmBox = $("[data-se-ai-confirm]", row);
+      const button = $('[data-se-action="ai-generate"]', row);
+      if (button.disabled) return;
+      const sceneId = original.scenes[row.dataset.seKey]?.id;
+      if (!sceneId) { status.textContent = "请先保存脚本，再为这一幕生成画面。"; return; }
+      if (!confirmBox.checked) { status.textContent = "请先勾选确认：这会真实调用服务商并可能产生费用。"; confirmBox.focus(); return; }
+      const kind = $("[data-se-ai-kind]", row).value;
+      const style = $("[data-se-ai-style]", row).value;
+      const description = $("[data-se-ai-prompt]", row).value.trim();
+      button.disabled = true;
+      status.textContent = "正在提交生成任务…";
+      try {
+        const data = await api(`/api/projects/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/visual/generate`, {
+          method: "POST",
+          body: { kind, scene_description: description || null, style, confirm_cost: true },
+        });
+        upsertJob(data.job);
+        status.textContent = "任务已创建，正在生成。可以继续编辑；完成后会自动绑定到这一镜。";
+        renderJobs();
+        schedulePoll();
+      } catch (error) {
+        status.textContent = error.message || String(error);
+      } finally {
+        button.disabled = false;
+      }
+    }
+    async function jobAction(action, jobId) {
+      try {
+        const data = await api(`/api/generation-jobs/${encodeURIComponent(jobId)}/${action}`, { method: "POST", body: {} });
+        upsertJob(data.job);
+        renderJobs();
+        if (action === "resume") schedulePoll();
+      } catch (error) {
+        toast(error.message || String(error), "error", action === "resume" ? "继续查询失败" : "停止关注失败");
+      }
+    }
+    // Close the tiny race where a job finished between loading the project and
+    // loading the job list: adopt a succeeded result only into an empty slot.
+    for (const job of jobs.slice()) {
+      if (job.status !== "succeeded" || !job.asset_id) continue;
+      const row = $$(".se-scene", list).find(item => original.scenes[item.dataset.seKey]?.id === job.scene_id);
+      const key = row?.dataset.seKey;
+      if (row && key != null && !original.scenes[key]?.visual_asset) adoptJobAsset(job);
+    }
+    renderJobs();
+    schedulePoll();
+
     function onEdit({ target }) {
       showFormAlert("se-alert", "");
       target.removeAttribute("aria-invalid");
@@ -203,9 +353,15 @@
       if (event.target.name === "visual_asset") thumbnail(event.target);
     });
     form.addEventListener("click", event => {
+      const jobButton = event.target.closest("[data-se-job]");
+      if (jobButton) {
+        if (!jobButton.disabled) jobAction(jobButton.dataset.seJob, jobButton.dataset.jobId);
+        return;
+      }
       const button = event.target.closest("[data-se-action]");
       if (!button || button.disabled || save.disabled) return;
       const action = button.dataset.seAction;
+      if (action === "ai-generate") { startAiGeneration(button.closest(".se-scene")); return; }
       if (action === "add-source") {
         $("#se-sources", form).insertAdjacentHTML("beforeend", sourceHtml());
         $("#se-sources .se-source:last-child [name=source_title]", form)?.focus();

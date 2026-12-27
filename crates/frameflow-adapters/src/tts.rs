@@ -83,13 +83,11 @@ impl TtsService {
                 (ready, hint)
             }
             TtsProviderKind::OpenAi => {
-                let ready = std::env::var(&self.config.api_key_env)
-                    .map(|value| !value.trim().is_empty())
-                    .unwrap_or(false);
+                let ready = frameflow_core::secrets::resolve(&self.config.api_key_env).is_some();
                 if ready {
-                    (true, format!("已从环境变量 {} 读取密钥。", self.config.api_key_env))
+                    (true, format!("已找到密钥 {}（环境变量或内置凭据库）。", self.config.api_key_env))
                 } else {
-                    (false, format!("缺少环境变量 {}。", self.config.api_key_env))
+                    (false, format!("缺少密钥 {}。", self.config.api_key_env))
                 }
             }
             TtsProviderKind::Cli => match &self.config.cli.command {
@@ -223,15 +221,12 @@ impl TtsService {
     }
 
     async fn synthesize_openai(&self, text: &str, output: &Path) -> Result<()> {
-        let api_key = std::env::var(&self.config.api_key_env)
-            .ok()
-            .filter(|value| !value.trim().is_empty())
-            .ok_or_else(|| {
-                FrameError::Capability(format!(
-                    "未设置环境变量 {}，无法调用配音接口。",
-                    self.config.api_key_env
-                ))
-            })?;
+        let api_key = frameflow_core::secrets::resolve(&self.config.api_key_env).ok_or_else(|| {
+            FrameError::Capability(format!(
+                "未找到密钥 {}，无法调用配音接口。请在设置页填写密钥，或设置同名环境变量后重试。",
+                self.config.api_key_env
+            ))
+        })?;
         let url = format!(
             "{}/audio/speech",
             self.config.base_url.trim_end_matches('/')

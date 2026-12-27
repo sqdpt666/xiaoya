@@ -23,6 +23,8 @@ pub fn sample_script() -> Script {
                 visual_kind: Some("hook".into()),
                 visual_points: vec!["换人重来？".into(), "卡点在流程".into()],
                 b_roll_query: Some("ai workflow diagram".into()),
+                image_prompt: None,
+                source_refs: Vec::new(),
             },
             Scene {
                 id: "S02".into(),
@@ -34,6 +36,8 @@ pub fn sample_script() -> Script {
                 visual_kind: Some("steps".into()),
                 visual_points: vec!["先定稿".into(), "再配音".into(), "最后对齐时间轴".into()],
                 b_roll_query: None,
+                image_prompt: None,
+                source_refs: Vec::new(),
             },
             Scene {
                 id: "S03".into(),
@@ -45,6 +49,8 @@ pub fn sample_script() -> Script {
                 visual_kind: Some("compare".into()),
                 visual_points: vec!["反复抽卡".into(), "稳定渲染".into()],
                 b_roll_query: None,
+                image_prompt: None,
+                source_refs: Vec::new(),
             },
             Scene {
                 id: "S04".into(),
@@ -56,6 +62,8 @@ pub fn sample_script() -> Script {
                 visual_kind: Some("checklist".into()),
                 visual_points: vec!["分辨率".into(), "时长".into(), "标题与话题".into()],
                 b_roll_query: None,
+                image_prompt: None,
+                source_refs: Vec::new(),
             },
             Scene {
                 id: "S05".into(),
@@ -67,6 +75,8 @@ pub fn sample_script() -> Script {
                 visual_kind: Some("quote".into()),
                 visual_points: vec!["工具会变".into(), "流程留下".into()],
                 b_roll_query: None,
+                image_prompt: None,
+                source_refs: Vec::new(),
             },
         ],
         sources: Vec::new(),

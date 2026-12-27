@@ -6,6 +6,7 @@ pub mod layout;
 pub mod models;
 pub mod review_feedback;
 pub mod sample;
+pub mod secrets;
 pub mod store;
 pub mod util;
 pub mod validation;

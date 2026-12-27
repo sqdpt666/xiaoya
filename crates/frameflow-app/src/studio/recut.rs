@@ -431,7 +431,7 @@ impl StudioService {
             .as_ref()
             .and_then(|q| q.inspected_sha256.as_ref())
             != Some(&original)
-            || timeline.script_hash != stable_json_hash(script)?
+            || timeline.script_hash != super::voice_script_hash(script)?
         {
             return Err(FrameError::Conflict(
                 "原片或稿件与质检记录不符，请重新制作。".into(),
@@ -439,6 +439,17 @@ impl StudioService {
         }
         let (assets, clips) = self.resolve_scene_assets(&project, &timeline)?;
         let asset_credits = self.resolve_asset_credits(&timeline)?;
+        let ai_clips: HashSet<String> = clips
+            .iter()
+            .filter(|id| {
+                self.store
+                    .get_asset(id)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|asset| asset.tags.iter().any(|tag| tag == "AI生成"))
+            })
+            .cloned()
+            .collect();
         let changed = self.cut_visuals(&mut timeline, &clips, fast, actions == ["spoken_fast"])?;
         let mascot_presenter = project
             .creative
@@ -476,6 +487,7 @@ impl StudioService {
             assets: &assets,
             asset_credits: &asset_credits,
             clips: &clips,
+            ai_clips: &ai_clips,
             video: &cfg.video,
         })?;
         let muted = project.qa.as_ref().is_some_and(|q| {

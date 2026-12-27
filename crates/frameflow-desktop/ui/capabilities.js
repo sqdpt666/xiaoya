@@ -161,8 +161,8 @@
       ? "生成前请先勾选启用并保存上面的模型。"
       : `只在点击后调用一次${isImage ? "生图" : "视频生成"}接口；使用上面的最新配置，可能产生服务商费用。`;
     const hint = view.key_present
-      ? `${icon("key")}<span>已检测到环境变量 <code>${esc(view.api_key_env || d.api_key_env)}</code>。密钥值不会显示、不会写进配置。</span>`
-      : `${icon("info")}<span>在系统或终端设置环境变量 <code>${esc(d.api_key_env || "OPENAI_API_KEY")}</code> 后重启小芽。这里只保存变量名，不保存密钥。</span>`;
+      ? `${icon("key")}<span>已检测到密钥 <code>${esc(view.api_key_env || d.api_key_env)}</code>（环境变量或 Windows 凭据库）。密钥值不会显示、不会写进配置。</span>`
+      : `${icon("info")}<span>可在下方粘贴密钥保存到 Windows 凭据库（立即生效），或设置环境变量 <code>${esc(d.api_key_env || "OPENAI_API_KEY")}</code> 后重试。配置文件只保存变量名。</span>`;
     return `<form class="panel cap-card" data-cap-model="${kind}" autocomplete="off">
       <div class="panel-head cap-card-head">
         <div><span class="panel-kicker">${isImage ? "IMAGE GENERATION" : "VIDEO GENERATION"}</span>
@@ -198,6 +198,12 @@
         </div>
         ${isImage ? "" : `<label class="settings-switch cap-switch"><input type="checkbox" name="enabled"${d.enabled ? " checked" : ""}${busy ? " disabled" : ""}><span><strong>启用这个${label}</strong><small>启用只代表允许调用；保存草稿与测试仍可单独进行。</small></span></label>`}
         <p class="cap-env-hint">${hint}</p>
+        <div class="cap-secret-row">
+          <label class="field"><span class="field-label">密钥值 <span class="field-opt">可选 · 存入 Windows 凭据库，不写进工作区</span></span>
+            <input class="text-input" type="password" name="secret_value" data-cap-secret="${kind}" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key 后点右侧「保存密钥」；同名环境变量优先"${busy ? " disabled" : ""}></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-cap-action="secret-save" data-kind="${kind}"${busy ? " disabled" : ""}>保存密钥</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-cap-action="secret-clear" data-kind="${kind}"${busy ? " disabled" : ""}>清除已存密钥</button>
+        </div>
         ${capState.modelErrors[kind] ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.modelErrors[kind])}</span></div>` : ""}
         ${capModelTestHtml(capState.testResults[kind])}
         <div class="cap-actions"><span class="cap-status-line" role="status">${saving ? "正在保存…" : testing ? "正在连接服务…" : ""}</span>
@@ -645,6 +651,54 @@
     }
   }
 
+  // Secrets typed here are sent once to the OS credential vault; the response
+  // and the config only ever carry presence, never the value.
+  async function saveCapSecret(kind) {
+    const form = $(`form[data-cap-model="${kind}"]`);
+    if (!form) return;
+    const name = String(form.elements.api_key_env?.value || "").trim();
+    const input = form.querySelector("[data-cap-secret]");
+    const value = String(input?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
+      capState.modelErrors[kind] = "请先填写有效的密钥环境变量名（字母、数字、下划线，以字母或下划线开头）。";
+      render();
+      return;
+    }
+    if (!value) {
+      capState.modelErrors[kind] = "请先粘贴要保存的密钥值。";
+      render();
+      return;
+    }
+    captureCapModelDraft(form);
+    capState.modelErrors[kind] = "";
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "PUT", body: { value } });
+      if (input) input.value = "";
+      capState.view = null;
+      capState.testResults[kind] = null;
+      await loadCapabilities();
+    } catch (error) {
+      capState.modelErrors[kind] = error.message || String(error);
+      render();
+    }
+  }
+
+  async function clearCapSecret(kind) {
+    const form = $(`form[data-cap-model="${kind}"]`);
+    if (!form) return;
+    const name = String(form.elements.api_key_env?.value || "").trim();
+    captureCapModelDraft(form);
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+      capState.view = null;
+      capState.testResults[kind] = null;
+      await loadCapabilities();
+    } catch (error) {
+      capState.modelErrors[kind] = error.message || String(error);
+      render();
+    }
+  }
+
   document.addEventListener("input", (event) => {
     const strategyGoal = event.target.closest?.("[data-cap-strategy-goal]");
     if (strategyGoal) {
@@ -760,6 +814,12 @@
       const payload = readCapModelPayload(kind, form);
       capState.drafts[kind] = payload;
       void saveCapabilityModel(kind, true, payload);
+    } else if (capAction === "secret-save") {
+      if (!(kind in CAP_MODEL_LABELS)) return;
+      void saveCapSecret(kind);
+    } else if (capAction === "secret-clear") {
+      if (!(kind in CAP_MODEL_LABELS)) return;
+      void clearCapSecret(kind);
     } else if (capAction === "model-generate") {
       void generateCapabilityModel(kind);
     } else if (capAction === "strategy-run") {

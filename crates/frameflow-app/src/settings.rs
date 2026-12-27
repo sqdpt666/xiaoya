@@ -320,6 +320,40 @@ impl StudioService {
         Ok(self.settings_view())
     }
 
+    /// Test the *current draft* script-model settings without saving them:
+    /// one tiny chat completion, then (if that works) one tiny tool-calling
+    /// probe for AI strategy mode. Invalid drafts come back as
+    /// `invalid_config` with a readable reason instead of an error.
+    pub async fn probe_ai_settings(
+        &self,
+        request: &AiProbeRequest,
+    ) -> frameflow_adapters::ai::AiProbeResult {
+        let mut candidate = self.cfg();
+        let provider = request.provider.unwrap_or(candidate.ai.provider);
+        candidate.ai.provider = provider;
+        if provider != AiProviderKind::OpenAi {
+            // Builtin/CLI: no external call; explain why AI strategy needs an
+            // OpenAI-compatible model. Do not run unrelated CLI validation.
+            return probe_ai_config(&candidate.ai).await;
+        }
+        let patch = AiSettingsPatch {
+            provider: Some(provider),
+            base_url: request.base_url.clone(),
+            model: request.model.clone(),
+            api_key_env: request.api_key_env.clone(),
+            timeout_secs: request.timeout_secs,
+            temperature: request.temperature,
+            reasoning_effort: request.reasoning_effort.clone(),
+            send_temperature: request.send_temperature,
+            extra_instructions: None,
+            cli: None,
+        };
+        if let Err(err) = Self::apply_ai_patch(&mut candidate.ai, &patch) {
+            return probe_invalid(err.to_string(), &candidate.ai);
+        }
+        probe_ai_config(&candidate.ai).await
+    }
+
     /// Serialize read-modify-write. Repairs based on a stale snapshot must
     /// never undo settings saved while the diagnostic was running.
     fn save_patch(&self, patch: &SettingsPatch, expected: Option<&AppConfig>) -> Result<()> {
@@ -1072,13 +1106,36 @@ fn api_readiness(env: &str) -> (bool, String) {
     if env_present(env) {
         (
             true,
-            "已检测到密钥环境变量，未联网验证模型、权限或配额。".into(),
+            "已检测到密钥（环境变量或内置凭据库），未联网验证模型、权限或配额。".into(),
         )
     } else {
         (
             false,
             format!("未找到密钥。请在启动工作台的终端设置环境变量 {env}，然后重启工作台。"),
         )
+    }
+}
+
+fn probe_invalid(detail: String, ai: &AiConfig) -> frameflow_adapters::ai::AiProbeResult {
+    frameflow_adapters::ai::AiProbeResult {
+        ok: false,
+        status: "invalid_config".into(),
+        detail,
+        model: ai.model.clone(),
+        base_url: ai.base_url.clone(),
+        latency_ms: 0,
+        chat_ok: false,
+        tools_ok: false,
+        tools_status: "skipped".into(),
+        tools_detail: String::new(),
+        reply_preview: String::new(),
+    }
+}
+
+async fn probe_ai_config(ai: &AiConfig) -> frameflow_adapters::ai::AiProbeResult {
+    match frameflow_adapters::ai::ScriptService::new(ai) {
+        Ok(service) => service.probe_openai().await,
+        Err(err) => probe_invalid(err.to_string(), ai),
     }
 }
 
@@ -1265,11 +1322,7 @@ fn public_env(value: &str) -> String {
 
 fn env_present(name: &str) -> bool {
     let name = name.trim();
-    validate_env_name(name, "api_key_env").is_ok()
-        && std::env::var(name)
-            .ok()
-            .map(|value| !value.trim().is_empty())
-            .unwrap_or(false)
+    validate_env_name(name, "api_key_env").is_ok() && frameflow_core::secrets::resolve(name).is_some()
 }
 
 fn cli_settings_view(cli: &CliToolConfig) -> CliSettingsView {

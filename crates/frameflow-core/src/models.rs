@@ -91,6 +91,16 @@ pub struct Scene {
     /// source configured by the operator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub b_roll_query: Option<String>,
+    /// Optional visual brief for an image/video generation model: subject,
+    /// action and setting for this particular shot. It is direction, never a
+    /// fact, and is never spoken or shown as a caption.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_prompt: Option<String>,
+    /// 1-based indexes into `Script.sources` for the external claims made in
+    /// this scene. Empty for personal experience or opinion. Traceability
+    /// only: it does not mean the source was independently verified.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_refs: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -135,6 +145,9 @@ pub struct StyleSettings {
     pub fps: u32,
     pub accent: Option<String>,
     pub bgm_asset_id: Option<String>,
+    /// House style anchor shared by every generated shot of this project, so
+    /// separately generated images/videos still look like one film.
+    pub visual_style: VisualStyle,
 }
 
 impl Default for StyleSettings {
@@ -146,6 +159,65 @@ impl Default for StyleSettings {
             fps: 30,
             accent: None,
             bgm_asset_id: None,
+            visual_style: VisualStyle::Auto,
+        }
+    }
+}
+
+/// Fixed set of visual styles handed to image/video generation models. A
+/// closed enum keeps prompts reproducible and testable.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum VisualStyle {
+    #[default]
+    Auto,
+    Photo,
+    Illustration,
+    ThreeD,
+    Cinematic,
+}
+
+impl VisualStyle {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "" | "auto" => Some(Self::Auto),
+            "photo" => Some(Self::Photo),
+            "illustration" => Some(Self::Illustration),
+            "three_d" | "3d" => Some(Self::ThreeD),
+            "cinematic" => Some(Self::Cinematic),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Photo => "photo",
+            Self::Illustration => "illustration",
+            Self::ThreeD => "three_d",
+            Self::Cinematic => "cinematic",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "自动（随题材）",
+            Self::Photo => "纪实摄影",
+            Self::Illustration => "扁平编辑插画",
+            Self::ThreeD => "柔和 3D 渲染",
+            Self::Cinematic => "电影感",
+        }
+    }
+
+    /// One fixed short anchor sentence per style. `None` means the caller
+    /// derives a style from the genre instead of adding an anchor.
+    pub fn prompt_anchor(self) -> Option<&'static str> {
+        match self {
+            Self::Auto => None,
+            Self::Photo => Some("纪实摄影质感，自然光，真实材质与景深，克制调色，非夸张商业棚拍"),
+            Self::Illustration => Some("现代扁平编辑插画，干净色块与清晰轮廓，克制的双色/三色配色，非写实照片"),
+            Self::ThreeD => Some("柔和 3D 渲染，圆润造型与细腻材质，柔光棚景，非像素风"),
+            Self::Cinematic => Some("电影感画面，层次分明的光影，轻微胶片颗粒与宽银幕构图感，非动画"),
         }
     }
 }
@@ -545,6 +617,10 @@ pub struct ScriptRequest {
     /// Present only when the operator asked for a rewrite of a rejected script.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<ScriptRevision>,
+    /// Bounded summary (kind, name, tags) of images/videos the project may
+    /// actually use, so `b_roll_query` is written against real local stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset_inventory: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -864,4 +940,36 @@ pub struct AssetFilter {
     /// When set, callers (StudioService::list_assets) keep only assets allowed
     /// for this project. Store::list_assets itself ignores this field.
     pub project_id: Option<String>,
+}
+
+/// A persisted image/video generation task. Long-running video jobs are
+/// resumed by polling `remote_id`; a task is never re-submitted automatically
+/// once the create request may have reached the provider.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct GenerationJob {
+    pub id: String,
+    pub project_id: String,
+    pub scene_id: String,
+    /// `image` or `video`.
+    pub kind: String,
+    /// Provider protocol key, e.g. `openai_videos`.
+    pub protocol: String,
+    pub model: String,
+    /// Final prompt actually sent (or to be sent) to the provider.
+    pub prompt: String,
+    /// Effective provider parameters (`size`, `seconds`, ...), as requested.
+    pub params: Value,
+    /// House style chosen for this shot.
+    pub style: String,
+    /// Project content revision when the user clicked generate. A result is
+    /// only auto-bound when the script is still at this revision.
+    pub base_revision: String,
+    /// prepared | submitting | submitted | running | downloading | succeeded
+    /// | failed | timeout | cancelled | outcome_unknown
+    pub status: String,
+    pub remote_id: Option<String>,
+    pub asset_id: Option<String>,
+    pub error: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
 }

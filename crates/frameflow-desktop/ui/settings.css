@@ -57,3 +57,29 @@ fieldset.settings-fields { min-width: 0; margin: 0; border: 0; }
   .diagnostic-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .diagnostic-row .btn { margin-left: 43px; justify-self: start; }
 }
+
+/* Optional in-app API key entry (Windows Credential Manager). */
+.settings-secret-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.settings-secret-row .text-input { flex: 1 1 240px; }
+
+/* Script-model connection & tool-call probe (设置 → 脚本写作). */
+.ai-probe { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card-soft); }
+.ai-probe-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.ai-probe-copy { display: grid; gap: 3px; min-width: 0; flex: 1 1 220px; }
+.ai-probe-copy strong { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.ai-probe-copy .field-hint, .ai-probe > .field-hint { padding: 0; background: transparent; }
+.ai-probe-head .btn { flex: none; }
+.ai-probe-result { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--card); border: 1px solid var(--line); border-left-width: 4px; }
+.ai-probe-result.is-ok { background: var(--sage-soft); border-left-color: var(--sage-deep); color: var(--sage-deep); }
+.ai-probe-result.is-warn { background: var(--amber-soft); border-left-color: var(--amber); color: var(--amber-deep); }
+.ai-probe-result.is-fail { background: var(--danger-soft); border-left-color: var(--danger); color: var(--danger-deep); }
+.ai-probe-result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ai-probe-result-head strong { font-size: 13px; }
+.ai-probe-result-head small { font-size: 11px; opacity: 0.78; }
+.ai-probe-result p { margin: 0; font-size: 12px; line-height: 1.7; }
+.ai-probe-result ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ai-probe-result li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 253, 248, 0.72); color: var(--ink-soft); font-size: 12px; line-height: 1.65; }
+.ai-probe-result li strong { font-size: 12px; color: var(--ink); }
+.ai-probe-result li.is-ok strong { color: var(--sage-deep); }
+.ai-probe-result li.is-warn strong { color: var(--amber-deep); }
+.ai-probe-result li span { overflow-wrap: anywhere; }

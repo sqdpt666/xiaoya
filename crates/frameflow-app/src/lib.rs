@@ -3,6 +3,7 @@
 mod account_login;
 pub mod card_creator;
 pub mod douyin_data;
+pub mod engine_install;
 pub mod interest_card;
 pub mod knowledge;
 pub mod mandates;

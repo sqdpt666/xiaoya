@@ -123,7 +123,7 @@
       title: "这条视频要发到哪些抖音号？",
       lead: "一个项目可以属于一个或多个抖音号。",
       groups: [
-        { title: "选择规则", items: ["创建项目时至少选择一个账号，可多选。", "每个选中的账号会各自生成一条发布记录、各自确认。", "某个账号已提交，不会让另一个账号被跳过。"] },
+        { title: "选择规则", items: ["账号是可选的：不选=仅本地导出，制作与下载成片不受影响；要发布时再绑定即可。", "选择多个账号时，每个账号各自生成一条发布记录、各自确认。", "某个账号已提交，不会让另一个账号被跳过。"] },
         { title: "发布前", items: ["选择账号只决定视频要发给谁。", "在项目里核对成片、账号和可见范围。能否直接发布，还取决于该账号是否支持投稿。"] },
       ],
       tip: "归属账号可以在项目里调整，但会作废旧的审核与发布预审。",
@@ -1400,10 +1400,60 @@
     </a>`).join("")}</div>`;
   }
 
+  // First-run checklist: only real blockers/setup choices, not a tour. It
+  // disappears once the engine works and the first project exists; nothing is
+  // auto-installed or auto-purchased.
+  function firstRunChecklist() {
+    const checks = STATE.summary?.integrations || [];
+    const engine = checks.find((check) => check.id === "ffmpeg");
+    const engineOk = engine ? engine.status === "ready" : true;
+    const providers = STATE.summary?.providers || {};
+    const noProjects = !STATE.projects.length;
+    const rows = [];
+    if (!engineOk) {
+      rows.push({ label: "媒体引擎", state: "未就绪", detail: `${engine?.detail || "未检测到 FFmpeg / FFprobe。"} 可以一键下载并校验到当前工作区（约 170–180 MB），也可以自行安装后在「设置 → 引擎与字体」指定路径。`, href: "#/settings", cta: "手动指定路径", install: true });
+    }
+    if (noProjects && providers.ai === "builtin") {
+      rows.push({ label: "脚本模型", state: "离线提纲", detail: "当前是内置离线提纲：只给结构，不会针对题目写正文。想直接生成完整脚本，请在设置里选择「AI 写脚本（OpenAI 兼容）」或本机 CLI。", href: "#/settings", cta: "配置脚本模型" });
+    }
+    if (noProjects && providers.tts === "system") {
+      rows.push({ label: "配音", state: "系统离线语音", detail: "当前用 Windows 系统语音，适合离线试跑；发布前建议在设置里试听，视效果改用在线配音。", href: "#/settings", cta: "查看配音设置" });
+    }
+    if (!rows.length) return "";
+    return `<section class="panel first-run" aria-label="开始前检查">
+      <div class="panel-head"><div><span class="panel-kicker">GET READY</span><h2 class="panel-title panel-title-sm">开始前检查</h2></div><button class="btn btn-secondary btn-sm" type="button" data-action="health-details">运行诊断</button></div>
+      <div class="first-run-rows">${rows.map((row) => `<div class="first-run-row"><span class="first-run-dot" aria-hidden="true"></span><div class="first-run-copy"><strong>${esc(row.label)} · ${esc(row.state)}</strong><p>${esc(row.detail)}</p></div><div class="first-run-actions">${row.install ? `<button class="btn btn-primary btn-sm" type="button" data-action="install-ffmpeg">${icon("download")}一键下载并配置</button>` : ""}<a class="btn btn-secondary btn-sm" href="${row.href}">${esc(row.cta)}</a></div></div>`).join("")}</div>
+    </section>`;
+  }
+
+  function installFfmpeg(button) {
+    confirmDialog({
+      eyebrow: "FFMPEG",
+      title: "下载并配置 FFmpeg？",
+      lead: "将访问 GitHub 上的 FFmpeg-Builds 上游 Release，下载 Windows x64 LGPL 静态构建（约 170–180 MB）到当前工作区的 tools/ffmpeg 目录。",
+      note: "下载后会用 GitHub 公布的 SHA-256 摘要校验，再解压、运行 -version 验证并把路径写入设置；不会修改系统 PATH。网络较慢时可能需要几分钟，期间请不要关闭小芽。",
+      confirmLabel: "下载并配置",
+      onConfirm: async () => {
+        const original = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = `<span class="spinner"></span>正在下载并校验（约 1–3 分钟）…`;
+        try {
+          const data = await api("/api/engine/install", { method: "POST", body: {} });
+          toast(data?.report?.detail || "FFmpeg 已下载并配置。", "success", "媒体引擎已就绪");
+          await refreshAll(false);
+        } catch (error) {
+          toast(error.message || String(error), "error", "FFmpeg 安装失败");
+          button.disabled = false;
+          button.innerHTML = original;
+        }
+      },
+    });
+  }
+
   function renderOverview() {
     const summary = STATE.summary;
     if (!summary) return coverFallbackError(STATE.coreError || "尚未读取工作区数据");
-    if (!STATE.projects.length) return `<div class="overview-stack">${heroMarkup()}<a class="back-link" href="#/accounts">${icon('douyin')}已有抖音账号？扫码登录，查看自己的作品</a></div>`;
+    if (!STATE.projects.length) return `<div class="overview-stack">${heroMarkup()}${firstRunChecklist()}<a class="back-link" href="#/accounts">${icon('douyin')}已有抖音账号？扫码登录，查看自己的作品</a></div>`;
     const attentionEntries = projectAttentionList();
     const aiEntries = attentionEntries.filter((entry) => entry.note.owner === "ai");
     const humanEntries = attentionEntries.filter((entry) => entry.note.owner !== "ai");
@@ -1414,6 +1464,7 @@
       : `<div class="overview-projects-empty">${emptyStateHtml({ iconName: "video", kicker: "YOUR FIRST FILM", title: "从第一条视频开始", text: "从一个主题开始，或者先看一条示例。", actionsHtml: `<button class="btn btn-primary" type="button" data-action="new-project">${icon("plus")}新建项目</button><button class="btn btn-secondary" type="button" data-action="sample-run">${icon("play")}看示例如何诞生</button>`, overview: true })}</div>`;
     return `<div class="overview-stack">
       ${heroMarkup()}
+      ${firstRunChecklist()}
       <div class="studio-counts">
         <a href="#/projects" data-stat="projects">${icon('projects')}全部项目 <b>${projects.length}</b></a>
         <button type="button" class="studio-count-btn" data-stat="attention">${icon('pen')}等你处理 <b>${humanEntries.length}</b></button>
@@ -3054,8 +3105,8 @@
     const themes = Object.entries(THEME_INFO).map(([key, [name, desc]]) => `<label class="theme-option${key === "midnight" ? " is-selected" : ""}"><input type="radio" name="theme" value="${key}"${key === "midnight" ? " checked" : ""}><span class="theme-card"><span class="theme-swatch theme-swatch--${key}">Aa</span><span class="theme-info"><span class="theme-name-row"><span class="theme-name">${name}</span><span class="theme-dot">${icon("check")}</span></span><span class="theme-desc">${desc}</span></span></span></label>`).join("");
     const accountOptions = accounts.map((account) => `<label class="account-option"><input type="checkbox" name="target_accounts" value="${esc(account.id)}"><span class="account-option-check">${icon("check")}</span><span class="account-option-copy"><strong>${esc(account.display_name)}</strong><small>${accountChannel(account)}</small></span></label>`).join("");
     const accountField = accounts.length
-      ? `<div class="field"><div class="field-label-row"><span class="field-label">发布到哪些抖音号？<span class="field-req">选一个或多个</span></span>${helpButton("project-accounts")}</div><div class="account-options">${accountOptions}</div></div>`
-      : `<div class="field"><span class="field-label">发布到哪些抖音号？<span class="field-req">必选</span></span><div class="inline-alert inline-alert--warning form-account-empty">${icon("key")}<div class="inline-alert-copy"><strong class="inline-alert-title">还没有抖音账号</strong><p class="inline-alert-msg">先绑定一个，再创建项目。</p></div><a class="btn btn-primary btn-sm" href="#/accounts">添加账号 ${icon("arrow-right")}</a></div></div>`;
+      ? `<div class="field"><div class="field-label-row"><span class="field-label">发布到哪些抖音号？<span class="field-opt">可选 · 不选=仅本地导出</span></span>${helpButton("project-accounts")}</div><div class="account-options">${accountOptions}</div><p class="field-hint">不选账号也能创建和制作成片，只是不能在小芽内做发布预审；发布前再绑定即可。</p></div>`
+      : `<div class="field"><span class="field-label">发布到哪些抖音号？<span class="field-opt">可选 · 不选=仅本地导出</span></span><div class="inline-alert inline-alert--warning form-account-empty">${icon("key")}<div class="inline-alert-copy"><strong class="inline-alert-title">还没有绑定抖音账号</strong><p class="inline-alert-msg">可以先不绑定，直接做本地成片并导出；需要发布时再到「抖音」绑定账号。</p></div><a class="btn btn-secondary btn-sm" href="#/accounts">去绑定 ${icon("arrow-right")}</a></div></div>`;
     const body = `<div class="modal-form-shell">
       <form id="new-project-form" class="form-stack" novalidate>
         <div class="field"><label class="field-label" for="np-topic">这条视频想讲什么？<span class="field-req">必填</span></label><textarea class="text-area text-area--compact" id="np-topic" name="topic" maxlength="300" placeholder="例如：逆光拍人像，为什么脸总是黑的？" required></textarea></div>
@@ -3083,7 +3134,7 @@
       desc: "先确定观众和题材，再选择画面风格。创建不会发布。",
       size: "lg",
       body,
-      footer: `<button class="btn btn-secondary" type="button" data-action="close-modal">取消</button><button class="btn btn-primary" type="submit" form="new-project-form" id="np-submit"${accounts.length ? "" : " disabled"}>${icon("plus")}创建项目</button>`,
+      footer: `<button class="btn btn-secondary" type="button" data-action="close-modal">取消</button><button class="btn btn-primary" type="submit" form="new-project-form" id="np-submit">${icon("plus")}创建项目</button>`,
     });
     $('#np-submit').parentElement.insertAdjacentHTML('afterbegin','<div class="form-alert" id="np-alert" role="alert" style="flex:1 0 100%;max-height:15vh;overflow:auto" hidden></div>');
     $('#np-topic').focus();
@@ -3130,12 +3181,6 @@
     if (!topic) {
       showFormAlert("np-alert", "先写下这条视频想讲什么。");
       $("#np-topic")?.focus();
-      return;
-    }
-    if (!targetAccountIds.length) {
-      showFormAlert('np-alert', '请至少勾选一个抖音账号。创建项目不会发布视频。');
-      $('.account-options', form)?.scrollIntoView({block:'center'});
-      $('input[name=target_accounts]', form)?.focus({preventScroll:true});
       return;
     }
     if (slug && !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(slug)) {
@@ -3764,6 +3809,7 @@
         }
         case "show-help": openHelpModal(actionEl.dataset.help || "quick-start"); break;
         case "health-details": openHealthModal(); break;
+        case "install-ffmpeg": installFfmpeg(actionEl); break;
         case "add-account": openAccountModal(); break;
         case "sync-douyin-account": await syncDouyinAccount(); break;
         case "edit-profile": editProfile(actionEl.dataset.id); break;
@@ -4037,6 +4083,9 @@
     text: "清晨六点，海边的第一班渡轮准时靠岸。今天，我们从这里出发。",
     preview: null, previewing: false, previewError: "", diagnosing: false, voiceJob: null, jobBusy: false, jobNotice: "", jobReply: "",
     savedVoices: {},
+    // Script-model connection/tool probe: result of the last user-triggered
+    // test of the draft values, never auto-saved and never persisted.
+    probe: null, probing: false, probeSeq: 0,
   };
   const settingsTitles = { ai: "脚本写作", tts: "配音", engine: "视频工具与字体", integrations: "渠道与数据源" };
   const settingsProviders = {
@@ -4093,7 +4142,8 @@
       <div>${settingsInput(section, "base_url", "服务地址", 'type="url" required pattern="https?://[^?#@]+" title="使用 HTTPS 或本机回环 HTTP 地址，不含凭据、查询参数或片段"', "https://api.openai.com/v1")}
         <p class="field-hint">只填写可信服务的 HTTPS 地址。本机服务可用 HTTP。</p></div>
       <div>${settingsInput(section, "api_key_env", "密钥环境变量名", 'required pattern="[A-Z_][A-Z0-9_]*" title="只填大写字母、数字或下划线组成的变量名，不能以数字开头"', "OPENAI_API_KEY")}
-        <p class="field-hint"><span data-key-status${known ? "" : " hidden"}>${saved.key_present ? "已找到密钥，尚未联网验证。" : "未找到密钥。"}</span>只填变量名，勿粘贴密钥。修改环境变量后重启小芽。</p></div></div></details>`;
+        <p class="field-hint"><span data-key-status${known ? "" : " hidden"}>${saved.key_present ? "已找到密钥，尚未联网验证。" : "未找到密钥。"}</span>只填变量名；可在下方粘贴密钥存入 Windows 凭据库（立即生效），或设置同名环境变量。</p>
+        <div class="settings-secret-row"><input class="text-input" type="password" id="settings-${section}-secret" data-settings-secret autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key（不会显示，不写进配置）"><button type="button" class="btn btn-secondary btn-sm" data-action="settings-secret-save" data-section="${section}">保存密钥</button><button type="button" class="btn btn-ghost btn-sm" data-action="settings-secret-clear" data-section="${section}">清除已存密钥</button></div></div></div></details>`;
   }
 
   function settingsModelFields(section) {
@@ -4101,9 +4151,9 @@
     const timeout = settingsInput(section, "timeout_secs", "请求超时（秒）", 'type="number" required min="1" max="3600"');
     let fields = "";
     if (provider === "openai") fields = settingsApiFields(section);
-    if (provider === "cli") fields = `<p class="settings-hint">使用本机已配置的工具。如需更换，请修改本机配置文件。</p>`;
+    if (provider === "cli") fields = `<p class="settings-hint">使用本机已配置的工具。如需更换，请修改本机配置文件。本机写作工具不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
     if (section === "ai") {
-      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请选「AI 写脚本」。</p>`;
+      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请选「AI 写脚本」。内置提纲是离线模板，不是语言模型，也不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
       if (provider === "openai") {
         const efforts = [["", "跟随模型"], ["none", "关闭思考"], ["minimal", "最低"], ["low", "低"], ["medium", "中"], ["high", "高"]];
         const effort = String(settingsValue("ai", "reasoning_effort") || "");
@@ -4116,7 +4166,7 @@
           <p class="field-hint">不确定模型是否支持思考强度时，选「跟随模型」。生成脚本会把创作内容发给所选服务，可能计费。</p>`;
       }
       return `${fields}<div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
-        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>`;
+        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>${provider === "openai" ? settingsAiProbeHtml() : ""}`;
     }
     if (provider === "system") {
       const voices = settingsSection("tts").system_voices || [];
@@ -4391,6 +4441,9 @@
       saved = await api("/api/settings");
       if (!saved?.ai || !saved.tts || !saved.video || !saved.integrations) throw new Error("未能读取完整的工作区配置。");
       acceptSettings(saved);
+      settingsUI.probe = null;
+      settingsUI.probing = false;
+      settingsUI.probeSeq = (settingsUI.probeSeq || 0) + 1;
       settingsUI.preview = null;
       settingsUI.previewError = "";
       settingsUI.jobNotice = "";
@@ -4441,6 +4494,15 @@
       const form = input.closest("form[data-settings]");
       if (!form || !input.name) return;
       const section = form.dataset.settings;
+      // Editing any script-model field invalidates a previous probe result
+      // (and any probe still in flight, via the sequence number).
+      if (section === "ai") {
+        const hadProbe = Boolean(settingsUI.probe || settingsUI.probing);
+        settingsUI.probe = null;
+        settingsUI.probing = false;
+        settingsUI.probeSeq = (settingsUI.probeSeq || 0) + 1;
+        if (hadProbe) refreshAiProbe();
+      }
       const saved = settingsSection(section);
       const draft = settingsUI.drafts[section] || {};
       const value = input.type === "checkbox" ? input.checked : input.value;
@@ -4686,6 +4748,149 @@
     }
   }
 
+  // In-app secret entry for the AI / OpenAI-compatible TTS providers. Values
+  // go straight to the OS credential vault and are never put in the form's
+  // settings payload, config file or page state.
+  async function saveSettingsSecret(button) {
+    const form = button.closest("form");
+    if (!form) return;
+    const name = String(form.elements.api_key_env?.value || "").trim();
+    const input = form.querySelector("[data-settings-secret]");
+    const value = String(input?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
+      toast("请先填写有效的密钥环境变量名。", "error", "无法保存密钥");
+      form.elements.api_key_env?.focus();
+      return;
+    }
+    if (!value) {
+      toast("请先粘贴要保存的密钥值。", "error", "无法保存密钥");
+      input?.focus();
+      return;
+    }
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "PUT", body: { value } });
+      if (input) input.value = "";
+      const status = form.querySelector("[data-key-status]");
+      if (status) { status.hidden = false; status.textContent = "已找到密钥，尚未联网验证。"; }
+      toast(`密钥已存入 Windows 凭据库，立即生效（${name}）。`, "success", "已保存密钥");
+    } catch (error) {
+      toast(error.message || String(error), "error", "保存密钥失败");
+    }
+  }
+  async function clearSettingsSecret(button) {
+    const form = button.closest("form");
+    const name = String(form?.elements?.api_key_env?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
+      toast("请先填写有效的密钥环境变量名。", "error", "无法清除密钥");
+      return;
+    }
+    try {
+      const result = await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+      toast(result?.present ? "已清除内置凭据；同名环境变量仍然存在并会优先使用。" : "已清除内置凭据。", "success", "已清除密钥");
+    } catch (error) {
+      toast(error.message || String(error), "error", "清除密钥失败");
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Script-model probe (设置 → 脚本写作 → 测试连接与工具调用).
+  // Sends at most two tiny requests (chat + tool call) with the current form
+  // values, saves nothing, never echoes the key. Only runs on an explicit click.
+  // ------------------------------------------------------------------
+  const settingsProbeMeta = {
+    connected_tools: { cls: "ok", title: "连接成功 · 支持工具调用" },
+    connected_no_tools: { cls: "warn", title: "连接成功 · 未通过工具调用探测" },
+    not_openai: { cls: "warn", title: "当前不是 OpenAI 兼容模型" },
+    missing_key: { cls: "fail", title: "未找到密钥" },
+    invalid_config: { cls: "fail", title: "配置不完整或有误" },
+    unauthorized: { cls: "fail", title: "鉴权失败（401 / 403）" },
+    not_found: { cls: "fail", title: "地址或模型不存在（404）" },
+    rate_limited: { cls: "fail", title: "限流或额度不足（429）" },
+    timeout: { cls: "fail", title: "请求超时" },
+    unreachable: { cls: "fail", title: "无法连接到服务" },
+    invalid_response: { cls: "fail", title: "响应格式不符合预期" },
+    http_error: { cls: "fail", title: "服务返回错误" },
+    error: { cls: "fail", title: "测试失败" },
+  };
+
+  function renderAiProbeResult(result) {
+    if (!result) return "";
+    const meta = settingsProbeMeta[result.status] || { cls: "fail", title: String(result.status || "测试结果") };
+    const metaBits = [];
+    if (result.latency_ms) metaBits.push(`用时 ${Math.round(Number(result.latency_ms))} 毫秒`);
+    if (result.model) metaBits.push(`模型 ${esc(result.model)}`);
+    const parts = [];
+    if (result.chat_ok) {
+      parts.push(`<li class="is-ok"><strong>写脚本 / AI 预审（对话）：可用</strong><span>${result.reply_preview ? `模型回复：“${esc(result.reply_preview)}”` : "模型已正常返回响应。"}</span></li>`);
+      const toolsOk = !!result.tools_ok;
+      parts.push(`<li class="${toolsOk ? "is-ok" : "is-warn"}"><strong>AI 策略生成（工具调用）：${toolsOk ? "可用" : "未通过探测"}</strong><span>${esc(result.tools_detail || "模型没有发起工具调用。")}</span></li>`);
+    } else if (result.tools_status && result.tools_status !== "skipped" && result.tools_detail) {
+      parts.push(`<li class="is-warn"><strong>工具调用探测</strong><span>${esc(result.tools_detail)}</span></li>`);
+    }
+    return `<div class="ai-probe-result is-${meta.cls}" role="status" data-ai-probe-result>
+      <div class="ai-probe-result-head"><strong>${esc(meta.title)}</strong>${metaBits.map((bit) => `<small>${bit}</small>`).join("")}</div>
+      ${result.detail ? `<p>${esc(result.detail)}</p>` : ""}
+      ${parts.length ? `<ul>${parts.join("")}</ul>` : ""}
+    </div>`;
+  }
+
+  function settingsAiProbeHtml() {
+    const probing = settingsUI.probing;
+    return `<div class="ai-probe" data-ai-probe>
+      <div class="ai-probe-head">
+        <div class="ai-probe-copy"><strong>${icon("sparkles")}测试连接与工具调用</strong><span class="field-hint">可以用当前表单里的值先测（不必先保存）；测试不会保存任何设置，也不会显示密钥。</span></div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="settings-ai-test"${probing ? " disabled" : ""}>${probing ? '<span class="spinner"></span>正在测试模型…' : "测试连接与工具调用"}</button>
+      </div>
+      <p class="field-hint">点击后会真实调用所选模型服务，可能产生极小费用：先发一条“只回复 OK”的对话，再检查模型能否主动发起工具调用（AI 策略生成需要）。请先保存密钥，或设置同名环境变量。</p>
+      ${probing ? '<p class="field-hint" role="status"><span class="spinner"></span>正在请求模型服务，请稍候…</p>' : ""}
+      ${renderAiProbeResult(settingsUI.probe)}
+    </div>`;
+  }
+
+  function refreshAiProbe() {
+    const form = $('form[data-settings="ai"]');
+    const slot = form && $("[data-ai-probe]", form);
+    if (slot) slot.outerHTML = settingsAiProbeHtml();
+  }
+
+  async function probeAiSettings() {
+    if (settingsUI.probing) return;
+    const form = $('form[data-settings="ai"]');
+    if (!form) return;
+    const field = (name) => form.elements.namedItem(name);
+    const provider = String(field("provider")?.value || settingsSection("ai").provider || "builtin");
+    const body = { provider };
+    if (provider === "openai") {
+      const text = (name) => { const el = field(name); return el ? String(el.value || "").trim() : undefined; };
+      const number = (name) => { const el = field(name); if (!el || el.disabled) return undefined; const value = el.valueAsNumber; return Number.isFinite(value) ? value : undefined; };
+      const base_url = text("base_url"); if (base_url !== undefined) body.base_url = base_url;
+      const model = text("model"); if (model !== undefined) body.model = model;
+      const api_key_env = text("api_key_env"); if (api_key_env !== undefined) body.api_key_env = api_key_env;
+      const timeout_secs = number("timeout_secs"); if (timeout_secs !== undefined) body.timeout_secs = timeout_secs;
+      const temperature = number("temperature"); if (temperature !== undefined) body.temperature = temperature;
+      const reasoning_effort = text("reasoning_effort"); if (reasoning_effort !== undefined) body.reasoning_effort = reasoning_effort;
+      const sendTemp = field("send_temperature"); if (sendTemp) body.send_temperature = Boolean(sendTemp.checked);
+    }
+    const seq = (settingsUI.probeSeq || 0) + 1;
+    settingsUI.probeSeq = seq;
+    settingsUI.probing = true;
+    settingsUI.probe = null;
+    refreshAiProbe();
+    try {
+      const result = await api("/api/settings/ai/test", { method: "POST", body });
+      if (settingsUI.probeSeq !== seq) return;
+      settingsUI.probe = result || { ok: false, status: "invalid_response", detail: "服务未返回测试结果。", tools_status: "skipped" };
+    } catch (error) {
+      if (settingsUI.probeSeq !== seq) return;
+      settingsUI.probe = { ok: false, status: "error", detail: error.message || String(error), tools_status: "skipped" };
+    } finally {
+      if (settingsUI.probeSeq === seq) {
+        settingsUI.probing = false;
+        refreshAiProbe();
+      }
+    }
+  }
+
   document.addEventListener("click", async (event) => {
     if (event.target.closest("#refresh-btn") && STATE.route.view === "settings" && !settingsUI.saving && !settingsUI.previewing) {
       await loadSettings();
@@ -4702,6 +4907,9 @@
         $(`#settings-${key}`).outerHTML = settingsForm(key);
         break;
       case "settings-preview": await auditionSettings(); break;
+      case "settings-secret-save": await saveSettingsSecret(button); break;
+      case "settings-secret-clear": await clearSettingsSecret(button); break;
+      case "settings-ai-test": await probeAiSettings(); break;
       case "voice-job-advance": await advanceSettingsVoiceJob(); break;
       case "voice-choice": await decideSettingsVoiceJob(button); break;
       case "diagnostic-refresh":
@@ -5422,6 +5630,13 @@
       }
     }
     const tracks = assets.filter(asset => ["audio", "music"].includes(asset.kind));
+    const SE_AI_STYLES = [["auto", "自动（随题材）"], ["photo", "纪实摄影"], ["illustration", "扁平编辑插画"], ["three_d", "柔和 3D 渲染"], ["cinematic", "电影感"]];
+    const projectStyle = project.style?.visual_style || "auto";
+    let jobs = [];
+    try {
+      const data = await api(`/api/generation-jobs?project=${encodeURIComponent(id)}`);
+      jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    } catch (_) { jobs = []; }
     const count = text => Array.from(text.trim()).length;
     const maxScenes = 24;
     const tagHint = policy.min_tags == null ? "默认 3–5 个" : `${policy.min_tags}–${policy.max_tags} 个`;
@@ -5462,7 +5677,22 @@
             ${field(`${key}-subheadline`, "画面副标题", scene.subheadline, { limit: 48, optional: true })}
             <div class="field"><label class="field-label" for="se-${key}-kind">画面呈现</label><select class="select-input" id="se-${key}-kind" name="visual_kind">${Object.entries({'':'自动',hook:'开场',steps:'步骤',compare:'双项对照',diagram:'关系图',number:'数字',checklist:'清单',quote:'引文',spotlight:'关键词',demo:'完整展示图片或视频'}).map(([k,v]) => `<option value="${k}"${scene.visual_kind === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
             ${field(`${key}-points`, '画面要点', (scene.visual_points || []).join('\n'), { rows: 3, optional: true, hint: '每行一项，最多三项，每项不超过 24 字。留空按旁白提取。' })}
+            ${field(`${key}-source-refs`, '依据来源序号', (scene.source_refs || []).join(' '), { optional: true, hint: '可选：本幕事实/数字对应「参考资料」里的第几条（如 1 2）。只用于追溯，不代表已核实。' })}
             <div class="se-image">${assetField(`${key}-image`, "图片或视频", images, scene.visual_asset, "使用主题背景")}<div class="se-thumb" hidden></div></div>
+            <div class="se-ai" data-se-ai>
+              <div class="se-ai-head"><strong>${icon("aperture")}AI 生成这一幕画面</strong><span>调用「能力接入」里启用并配置好密钥的模型，一次点击一次调用，可能计费。</span></div>
+              <div class="field"><label class="field-label" for="se-${key}-ai-prompt">画面描述 <span class="field-opt">可选 · 留空则从旁白与要点推导</span></label>
+                <textarea class="text-area" id="se-${key}-ai-prompt" data-se-ai-prompt rows="2" maxlength="600" placeholder="例如：雨天公交站台，一个人撑着蓝伞等车，暖色路灯">${esc(scene.image_prompt || "")}</textarea></div>
+              <div class="se-ai-row">
+                <label class="se-ai-confirm"><input type="checkbox" data-se-ai-confirm> 我知道这会真实调用服务商并可能产生费用</label>
+                <span class="se-ai-controls">
+                  <select class="select-input" data-se-ai-kind aria-label="生成类型"><option value="image">图片</option><option value="video">视频片段</option></select>
+                  <select class="select-input" data-se-ai-style aria-label="画面风格">${SE_AI_STYLES.map(([value, label]) => `<option value="${value}"${value === projectStyle ? " selected" : ""}>${label}</option>`).join("")}</select>
+                  <button type="button" class="btn btn-secondary btn-sm" data-se-action="ai-generate">${icon("aperture")}生成并绑定到本镜</button>
+                </span>
+              </div>
+              <p class="se-ai-status" data-se-ai-status role="status"></p>
+            </div>
           </div>
           ${field(`${key}-narration`, "旁白", scene.narration, { rows: 8, limit: 220, hint: "配音会朗读这段文字。" })}
         </div>
@@ -5485,6 +5715,7 @@
       size: "script-editor", eyebrow: "Script / Storyboard",
       title: project.script ? "编辑脚本与分镜" : "手写脚本与分镜",
       body: `<form id="script-editor-form" autocomplete="off" novalidate>
+        <section class="se-jobs" id="se-jobs" aria-live="polite" hidden></section>
         <div class="se-columns">
           <section class="se-stack"><h3>${icon("document")}发布文案</h3>
             ${field("title", "作品标题", original.title, { limit: policy.max_title_chars })}
@@ -5572,6 +5803,8 @@
             narration: value(`${key}-narration`), visual_asset: value(`${key}-image`) || null,
             visual_kind: value(`${key}-kind`) || null,
             visual_points: value(`${key}-points`).split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+            image_prompt: value(`${key}-ai-prompt`) || null,
+            source_refs: value(`${key}-source-refs`).split(/[\s,，、]+/).map(Number).filter(n => Number.isInteger(n) && n > 0),
           };
         }),
         sources: $$(".se-source", form).map(row => ({
@@ -5586,6 +5819,131 @@
     preview();
     $$('[name="visual_asset"]', form).forEach(thumbnail);
     const initial = JSON.stringify(payload());
+
+    // ---- Per-scene AI generation jobs (persisted server-side; resumed by polling) ----
+    const JOB_ACTIVE = new Set(["prepared", "submitting", "submitted", "running", "downloading"]);
+    const JOB_LABELS = { prepared: "准备中", submitting: "提交中", submitted: "已提交", running: "生成中", downloading: "下载中", succeeded: "已完成", failed: "失败", timeout: "等待超时", cancelled: "已停止关注", outcome_unknown: "结果未知" };
+    let jobTimer = null;
+    function upsertJob(job) {
+      if (!job || !job.id) return;
+      const index = jobs.findIndex(item => item.id === job.id);
+      if (index >= 0) jobs[index] = job; else jobs.unshift(job);
+    }
+    function jobSceneLabel(job) {
+      const index = (original.scenes || []).findIndex(scene => scene.id === job.scene_id);
+      return index >= 0 ? `第 ${index + 1} 幕` : "分镜";
+    }
+    function renderJobs() {
+      const host = $("#se-jobs", form);
+      if (!host) return;
+      const visible = jobs.filter(job => JOB_ACTIVE.has(job.status) || (job.remote_id && job.status !== "succeeded" && job.status !== "cancelled")).slice(0, 6);
+      host.hidden = !visible.length;
+      if (!visible.length) { host.replaceChildren(); return; }
+      host.innerHTML = `<h4>${icon("clock")}生成任务</h4>${visible.map(job => {
+        const resumable = Boolean(job.remote_id) && job.status !== "succeeded" && job.status !== "cancelled";
+        return `<div class="se-job">
+          <div class="se-job-copy"><strong>${esc(jobSceneLabel(job))} · ${job.kind === "video" ? "视频" : "图片"} · ${esc(job.model || "")}</strong>
+            <span class="se-job-status is-${esc(job.status)}">${esc(JOB_LABELS[job.status] || job.status)}</span>
+            ${job.error ? `<small>${esc(String(job.error).slice(0, 180))}</small>` : ""}</div>
+          <div class="se-job-actions">
+            ${resumable ? `<button type="button" class="btn btn-secondary btn-sm" data-se-job="resume" data-job-id="${esc(job.id)}">继续查询</button>` : ""}
+            ${JOB_ACTIVE.has(job.status) ? `<button type="button" class="btn btn-ghost btn-sm" data-se-job="cancel" data-job-id="${esc(job.id)}">停止关注</button>` : ""}
+          </div></div>`;
+      }).join("")}`;
+    }
+    function adoptJobAsset(job) {
+      if (!job || !job.asset_id) return false;
+      const row = $$(".se-scene", list).find(item => original.scenes[item.dataset.seKey]?.id === job.scene_id);
+      if (!row) return false;
+      const select = $('[name="visual_asset"]', row);
+      if (!select) return false;
+      if (!Array.from(select.options).some(option => option.value === job.asset_id)) {
+        select.add(new Option(`AI 生成素材 · ${job.asset_id}`, job.asset_id, false, false));
+        images.push({ id: job.asset_id, name: `AI 生成素材 · ${job.asset_id}`, kind: job.kind === "video" ? "video" : "image", license: "AI 生成" });
+      }
+      select.value = job.asset_id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      const kindSelect = $(`#se-${row.dataset.seKey}-kind`, form);
+      if (kindSelect) kindSelect.value = "demo";
+      const key = row.dataset.seKey;
+      if (original.scenes[key]) { original.scenes[key].visual_asset = job.asset_id; original.scenes[key].visual_kind = "demo"; }
+      return true;
+    }
+    async function refreshJobs() {
+      jobTimer = null;
+      if (!form.isConnected) return;
+      let adopted = false;
+      try {
+        const data = await api(`/api/generation-jobs?project=${encodeURIComponent(id)}`);
+        const fresh = Array.isArray(data.jobs) ? data.jobs : [];
+        for (const job of fresh) {
+          const before = jobs.find(item => item.id === job.id);
+          if (job.status === "succeeded" && job.asset_id && (!before || before.status !== "succeeded")) {
+            if (adoptJobAsset(job)) adopted = true;
+          }
+        }
+        jobs = fresh;
+        renderJobs();
+      } catch (_) { /* keep polling; a transient API error must not hide the job */ }
+      if (adopted) toast("AI 画面已生成并绑定到本镜。保存脚本后重新制作即可预览。", "success", "生成完成");
+      schedulePoll();
+    }
+    function schedulePoll() {
+      if (jobTimer) clearTimeout(jobTimer);
+      jobTimer = null;
+      if (!form.isConnected) return;
+      if (!jobs.some(job => JOB_ACTIVE.has(job.status))) return;
+      jobTimer = setTimeout(refreshJobs, 1500);
+    }
+    async function startAiGeneration(row) {
+      const status = $("[data-se-ai-status]", row);
+      const confirmBox = $("[data-se-ai-confirm]", row);
+      const button = $('[data-se-action="ai-generate"]', row);
+      if (button.disabled) return;
+      const sceneId = original.scenes[row.dataset.seKey]?.id;
+      if (!sceneId) { status.textContent = "请先保存脚本，再为这一幕生成画面。"; return; }
+      if (!confirmBox.checked) { status.textContent = "请先勾选确认：这会真实调用服务商并可能产生费用。"; confirmBox.focus(); return; }
+      const kind = $("[data-se-ai-kind]", row).value;
+      const style = $("[data-se-ai-style]", row).value;
+      const description = $("[data-se-ai-prompt]", row).value.trim();
+      button.disabled = true;
+      status.textContent = "正在提交生成任务…";
+      try {
+        const data = await api(`/api/projects/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/visual/generate`, {
+          method: "POST",
+          body: { kind, scene_description: description || null, style, confirm_cost: true },
+        });
+        upsertJob(data.job);
+        status.textContent = "任务已创建，正在生成。可以继续编辑；完成后会自动绑定到这一镜。";
+        renderJobs();
+        schedulePoll();
+      } catch (error) {
+        status.textContent = error.message || String(error);
+      } finally {
+        button.disabled = false;
+      }
+    }
+    async function jobAction(action, jobId) {
+      try {
+        const data = await api(`/api/generation-jobs/${encodeURIComponent(jobId)}/${action}`, { method: "POST", body: {} });
+        upsertJob(data.job);
+        renderJobs();
+        if (action === "resume") schedulePoll();
+      } catch (error) {
+        toast(error.message || String(error), "error", action === "resume" ? "继续查询失败" : "停止关注失败");
+      }
+    }
+    // Close the tiny race where a job finished between loading the project and
+    // loading the job list: adopt a succeeded result only into an empty slot.
+    for (const job of jobs.slice()) {
+      if (job.status !== "succeeded" || !job.asset_id) continue;
+      const row = $$(".se-scene", list).find(item => original.scenes[item.dataset.seKey]?.id === job.scene_id);
+      const key = row?.dataset.seKey;
+      if (row && key != null && !original.scenes[key]?.visual_asset) adoptJobAsset(job);
+    }
+    renderJobs();
+    schedulePoll();
+
     function onEdit({ target }) {
       showFormAlert("se-alert", "");
       target.removeAttribute("aria-invalid");
@@ -5603,9 +5961,15 @@
       if (event.target.name === "visual_asset") thumbnail(event.target);
     });
     form.addEventListener("click", event => {
+      const jobButton = event.target.closest("[data-se-job]");
+      if (jobButton) {
+        if (!jobButton.disabled) jobAction(jobButton.dataset.seJob, jobButton.dataset.jobId);
+        return;
+      }
       const button = event.target.closest("[data-se-action]");
       if (!button || button.disabled || save.disabled) return;
       const action = button.dataset.seAction;
+      if (action === "ai-generate") { startAiGeneration(button.closest(".se-scene")); return; }
       if (action === "add-source") {
         $("#se-sources", form).insertAdjacentHTML("beforeend", sourceHtml());
         $("#se-sources .se-source:last-child [name=source_title]", form)?.focus();
@@ -7565,8 +7929,8 @@
       ? "生成前请先勾选启用并保存上面的模型。"
       : `只在点击后调用一次${isImage ? "生图" : "视频生成"}接口；使用上面的最新配置，可能产生服务商费用。`;
     const hint = view.key_present
-      ? `${icon("key")}<span>已检测到环境变量 <code>${esc(view.api_key_env || d.api_key_env)}</code>。密钥值不会显示、不会写进配置。</span>`
-      : `${icon("info")}<span>在系统或终端设置环境变量 <code>${esc(d.api_key_env || "OPENAI_API_KEY")}</code> 后重启小芽。这里只保存变量名，不保存密钥。</span>`;
+      ? `${icon("key")}<span>已检测到密钥 <code>${esc(view.api_key_env || d.api_key_env)}</code>（环境变量或 Windows 凭据库）。密钥值不会显示、不会写进配置。</span>`
+      : `${icon("info")}<span>可在下方粘贴密钥保存到 Windows 凭据库（立即生效），或设置环境变量 <code>${esc(d.api_key_env || "OPENAI_API_KEY")}</code> 后重试。配置文件只保存变量名。</span>`;
     return `<form class="panel cap-card" data-cap-model="${kind}" autocomplete="off">
       <div class="panel-head cap-card-head">
         <div><span class="panel-kicker">${isImage ? "IMAGE GENERATION" : "VIDEO GENERATION"}</span>
@@ -7602,6 +7966,12 @@
         </div>
         ${isImage ? "" : `<label class="settings-switch cap-switch"><input type="checkbox" name="enabled"${d.enabled ? " checked" : ""}${busy ? " disabled" : ""}><span><strong>启用这个${label}</strong><small>启用只代表允许调用；保存草稿与测试仍可单独进行。</small></span></label>`}
         <p class="cap-env-hint">${hint}</p>
+        <div class="cap-secret-row">
+          <label class="field"><span class="field-label">密钥值 <span class="field-opt">可选 · 存入 Windows 凭据库，不写进工作区</span></span>
+            <input class="text-input" type="password" name="secret_value" data-cap-secret="${kind}" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key 后点右侧「保存密钥」；同名环境变量优先"${busy ? " disabled" : ""}></label>
+          <button type="button" class="btn btn-secondary btn-sm" data-cap-action="secret-save" data-kind="${kind}"${busy ? " disabled" : ""}>保存密钥</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-cap-action="secret-clear" data-kind="${kind}"${busy ? " disabled" : ""}>清除已存密钥</button>
+        </div>
         ${capState.modelErrors[kind] ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.modelErrors[kind])}</span></div>` : ""}
         ${capModelTestHtml(capState.testResults[kind])}
         <div class="cap-actions"><span class="cap-status-line" role="status">${saving ? "正在保存…" : testing ? "正在连接服务…" : ""}</span>
@@ -8049,6 +8419,54 @@
     }
   }
 
+  // Secrets typed here are sent once to the OS credential vault; the response
+  // and the config only ever carry presence, never the value.
+  async function saveCapSecret(kind) {
+    const form = $(`form[data-cap-model="${kind}"]`);
+    if (!form) return;
+    const name = String(form.elements.api_key_env?.value || "").trim();
+    const input = form.querySelector("[data-cap-secret]");
+    const value = String(input?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
+      capState.modelErrors[kind] = "请先填写有效的密钥环境变量名（字母、数字、下划线，以字母或下划线开头）。";
+      render();
+      return;
+    }
+    if (!value) {
+      capState.modelErrors[kind] = "请先粘贴要保存的密钥值。";
+      render();
+      return;
+    }
+    captureCapModelDraft(form);
+    capState.modelErrors[kind] = "";
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "PUT", body: { value } });
+      if (input) input.value = "";
+      capState.view = null;
+      capState.testResults[kind] = null;
+      await loadCapabilities();
+    } catch (error) {
+      capState.modelErrors[kind] = error.message || String(error);
+      render();
+    }
+  }
+
+  async function clearCapSecret(kind) {
+    const form = $(`form[data-cap-model="${kind}"]`);
+    if (!form) return;
+    const name = String(form.elements.api_key_env?.value || "").trim();
+    captureCapModelDraft(form);
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
+      capState.view = null;
+      capState.testResults[kind] = null;
+      await loadCapabilities();
+    } catch (error) {
+      capState.modelErrors[kind] = error.message || String(error);
+      render();
+    }
+  }
+
   document.addEventListener("input", (event) => {
     const strategyGoal = event.target.closest?.("[data-cap-strategy-goal]");
     if (strategyGoal) {
@@ -8164,6 +8582,12 @@
       const payload = readCapModelPayload(kind, form);
       capState.drafts[kind] = payload;
       void saveCapabilityModel(kind, true, payload);
+    } else if (capAction === "secret-save") {
+      if (!(kind in CAP_MODEL_LABELS)) return;
+      void saveCapSecret(kind);
+    } else if (capAction === "secret-clear") {
+      if (!(kind in CAP_MODEL_LABELS)) return;
+      void clearCapSecret(kind);
     } else if (capAction === "model-generate") {
       void generateCapabilityModel(kind);
     } else if (capAction === "strategy-run") {

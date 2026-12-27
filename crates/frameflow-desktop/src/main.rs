@@ -464,6 +464,10 @@ fn main() {
                             if let Err(err) = service.tick_mandates().await {
                                 tracing::warn!(code = err.code(), "后台委托检查未完成");
                             }
+                            // Resume persisted generation jobs by polling their
+                            // remote task id only (never re-submitting a paid
+                            // task). Orphaned submissions become outcome_unknown.
+                            service.tick_generation_jobs();
                             tokio::time::sleep(std::time::Duration::from_secs(30)).await;
                         }
                     }
