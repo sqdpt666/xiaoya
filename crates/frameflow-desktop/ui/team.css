@@ -45,3 +45,50 @@
   .team-next { flex-wrap: wrap; }
   .team-next .btn { width: 100%; justify-content: center; }
 }
+
+/* Agent Team upgrade: leader highlight, task track and live run states. */
+.team-sub { margin: 4px 0 0; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+.team-head-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.team-open-agents { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card); color: var(--ink-soft); font-size: 11px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.team-open-agents:hover { border-color: rgba(16, 35, 51, 0.34); color: var(--ink); }
+.team-open-agents .icon { width: 13px; height: 13px; }
+.team-member--leader { border-color: rgba(16, 35, 51, 0.24); background: var(--card); }
+.team-avatar--leader { background: var(--coral-strong); }
+.team-role { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--coral-soft); color: #8f3826; }
+.team-task-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.team-task-chip { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--ink-soft); }
+.team-task-chip--done { background: var(--sage-soft); border-color: transparent; color: var(--sage-deep); }
+.team-task-chip--ready { background: var(--coral-soft); border-color: transparent; color: #8f3826; }
+.team-task-chip--working { background: var(--blue-soft); border-color: transparent; color: var(--blue-deep); }
+.team-task-chip--human { background: var(--amber-soft); border-color: transparent; color: var(--amber-deep); }
+.team-task-chip--blocked { background: var(--danger-soft); border-color: transparent; color: var(--danger-deep); }
+.team-task-chip.is-next { box-shadow: inset 0 0 0 1px currentColor; }
+.team-task-track { display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.team-task-step { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--card-soft); font-size: 11px; color: var(--ink-soft); min-width: 0; }
+.team-task-step small { color: var(--muted-soft); font-size: 10px; }
+.team-task-node { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; background: #8d8b83; color: #fbf3e6; font-family: var(--font-mono); font-size: 9px; font-weight: 700; flex: none; }
+.team-task-node .icon { width: 11px; height: 11px; }
+.team-task-node .spinner { width: 10px; height: 10px; border-width: 1.5px; color: #fbf3e6; }
+.team-task-step--done .team-task-node { background: var(--sage-deep); }
+.team-task-step--ready .team-task-node { background: var(--coral-strong); }
+.team-task-step--working .team-task-node { background: var(--blue-deep); }
+.team-task-step--human .team-task-node { background: var(--amber); }
+.team-task-step--blocked .team-task-node { background: var(--danger); }
+.team-task-step.is-next { border-color: rgba(200, 75, 48, 0.45); background: var(--coral-tint); color: var(--ink); font-weight: 700; }
+.team-task-step.is-gate { border-style: dashed; }
+.team-task-step--done { background: rgba(229, 239, 231, 0.55); }
+.team-task-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+.team-next--live { background: var(--blue-soft); border-color: rgba(47, 93, 120, 0.26); }
+.team-next--live .spinner { width: 15px; height: 15px; border-width: 2px; color: var(--blue-deep); flex: none; }
+.team-next--live .icon { color: var(--blue-deep); }
+.team-next--live strong { color: var(--blue-deep); }
+.team-next--blocked { background: var(--danger-soft); border-color: rgba(183, 72, 60, 0.3); }
+.team-next--blocked > .icon { color: var(--danger-deep); }
+.team-next--blocked strong { color: #753027; }
+.team-next-actions { flex: none !important; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.team-cancel-note { font-size: 11px; font-weight: 700; color: var(--amber-deep); }
+.team-elapsed { margin: 4px 0 0; }
+@media (max-width: 640px) {
+  .team-next-actions { width: 100%; justify-content: flex-start; }
+  .team-head-side { width: 100%; }
+}

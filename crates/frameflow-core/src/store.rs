@@ -1,3 +1,4 @@
+use crate::agents::AgentTeam;
 use crate::error::{FrameError, Result};
 use crate::models::{
     Account, Asset, AssetFilter, AssetKind, AssetScope, GenerationJob, KnowledgeEntry, Publication,
@@ -151,6 +152,12 @@ impl Store {
             );
             CREATE INDEX IF NOT EXISTS idx_generation_jobs_project
                 ON media_generation_jobs(project_id, created_at);
+            CREATE TABLE IF NOT EXISTS agent_teams (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                document TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('schema_version', '1');
             "#,
         )?;
@@ -901,6 +908,52 @@ impl Store {
             jobs.push(row?);
         }
         Ok(jobs)
+    }
+
+    // ---------- Agent team blueprints ----------
+
+    pub fn list_agent_teams(&self) -> Result<Vec<AgentTeam>> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT document FROM agent_teams ORDER BY updated_at DESC, rowid DESC",
+        )?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        let mut teams = Vec::new();
+        for row in rows {
+            teams.push(serde_json::from_str(&row?)?);
+        }
+        Ok(teams)
+    }
+
+    pub fn get_agent_team(&self, id: &str) -> Result<Option<AgentTeam>> {
+        let conn = self.lock()?;
+        let document: Option<String> = conn
+            .query_row(
+                "SELECT document FROM agent_teams WHERE id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match document {
+            Some(text) => Ok(Some(serde_json::from_str(&text)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub fn upsert_agent_team(&self, team: &AgentTeam) -> Result<()> {
+        let conn = self.lock()?;
+        conn.execute(
+            "INSERT INTO agent_teams(id, name, document, updated_at) VALUES(?1, ?2, ?3, ?4)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, document = excluded.document, updated_at = excluded.updated_at",
+            params![team.id, team.name, serde_json::to_string(team)?, team.updated_at],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_agent_team(&self, id: &str) -> Result<bool> {
+        let conn = self.lock()?;
+        let deleted = conn.execute("DELETE FROM agent_teams WHERE id = ?1", [id])?;
+        Ok(deleted > 0)
     }
 }
 

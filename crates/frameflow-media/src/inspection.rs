@@ -366,6 +366,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("验收.mp4");
         let timeline = Timeline {
+        chapters: Vec::new(),
             duration_sec: 6.0,
             width: 160,
             height: 90,
@@ -448,6 +449,7 @@ mod tests {
             String::from_utf8_lossy(&out.stderr)
         );
         let timeline = Timeline {
+        chapters: Vec::new(),
             duration_sec: 61.0,
             width: 160,
             height: 90,

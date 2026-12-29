@@ -149,15 +149,12 @@ pub(super) fn adapt_image_size(protocol: ImageProtocol, width: u32, height: u32)
 /// each protocol's documented tiers; `scene_secs` is the estimated or known
 /// shot length. Returns `(size, seconds)`.
 pub(super) fn adapt_video_params(protocol: VideoProtocol, width: u32, height: u32, scene_secs: f64, default_size: &str, default_seconds: u32) -> (String, u32) {
-    let wide = width > height;
-    let size = match protocol {
-        VideoProtocol::OpenAiVideos | VideoProtocol::MiniMaxVideo | VideoProtocol::VolcVideo | VideoProtocol::QwenVideo => {
-            if default_size.trim().is_empty() {
-                if wide { "1280x720" } else { "720x1280" }.to_string()
-            } else {
-                default_size.trim().to_string()
-            }
-        }
+    // The global size is honoured only when it has the canvas orientation; a
+    // portrait default must never be sent for a landscape film.
+    let size = if size_matches_canvas(default_size, width, height) {
+        default_size.trim().to_string()
+    } else {
+        canvas_video_size(protocol, width, height).to_string()
     };
     let wanted = scene_secs.ceil().max(1.0) as u32;
     let seconds = match protocol {
@@ -245,5 +242,135 @@ mod tests {
         assert_eq!(adapt_video_params(VideoProtocol::OpenAiVideos, 1080, 1920, 5.2, "720x1280", 4).1, 8);
         assert_eq!(adapt_video_params(VideoProtocol::VolcVideo, 1080, 1920, 2.1, "720x1280", 4).1, 4);
         assert_eq!(adapt_video_params(VideoProtocol::MiniMaxVideo, 1080, 1920, 7.5, "720x1280", 4).1, 10);
+    }
+}
+
+/// Base size each protocol is asked for when the project canvas is not a
+/// portrait. A global `video.size` keeps being used only when it has the same
+/// orientation as the canvas; a portrait default must never be sent for a
+/// landscape film.
+pub(super) fn canvas_video_size(protocol: VideoProtocol, width: u32, height: u32) -> &'static str {
+    let wide = width > height;
+    let square = width == height;
+    match protocol {
+        VideoProtocol::OpenAiVideos => {
+            if square { "1024x1024" } else if wide { "1280x720" } else { "720x1280" }
+        }
+        VideoProtocol::MiniMaxVideo | VideoProtocol::VolcVideo | VideoProtocol::QwenVideo => {
+            if wide { "1280x720" } else { "720x1280" }
+        }
+    }
+}
+
+/// Final prompt for a generated clip. A scene with a shot contract gets an
+/// explicit cinematography block (size, camera, lens, light, ordered action
+/// beats, end state) sized to the seconds the provider will actually render;
+/// other scenes keep the legacy conservative prompt.
+pub(super) fn build_scene_video_prompt(
+    project: &Project,
+    scene: &Scene,
+    style: VisualStyle,
+    description: Option<&str>,
+    seconds: u32,
+) -> String {
+    match scene.directing.as_ref().and_then(|d| d.shot.as_ref()) {
+        Some(shot) => build_shot_prompt(project, scene, style, description, shot, seconds),
+        None => build_scene_visual_prompt(
+            project,
+            scene,
+            "video",
+            style,
+            description,
+            f64::from(seconds.max(2)),
+        ),
+    }
+}
+
+fn build_shot_prompt(
+    project: &Project,
+    scene: &Scene,
+    style: VisualStyle,
+    description: Option<&str>,
+    shot: &frameflow_core::models::ShotSpec,
+    seconds: u32,
+) -> String {
+    use frameflow_core::validation::{camera_phrase, shot_size_phrase};
+    let resolved_style = if style == VisualStyle::Auto { auto_style_for(project) } else { style };
+    let anchor = resolved_style
+        .prompt_anchor()
+        .unwrap_or("清晰、克制、可读性优先的纪实画面");
+    let width = project.style.width.max(1);
+    let height = project.style.height.max(1);
+    let portrait = height >= width;
+    let composition = if portrait {
+        format!(
+            "画幅为竖屏 {width}×{height}。关键主体完整落在画面中部偏上的安全区（横向约 7%–80%、纵向约 12%–72%）；底部约 26% 和右侧约 18% 只放可以裁掉的背景或环境，便于后期叠加字幕与平台界面。"
+        )
+    } else {
+        format!(
+            "画幅为横屏 {width}×{height}。关键主体距画面四边至少留 5% 安全边距；底部约 15% 只放可裁掉的背景，留给字幕。"
+        )
+    };
+    let mut rules: Vec<String> = Vec::new();
+    if let Some(size) = shot.shot_size.as_deref().and_then(shot_size_phrase) {
+        rules.push(format!("景别为{size}"));
+    }
+    if let Some(camera) = shot.camera.as_deref().and_then(camera_phrase) {
+        rules.push(format!("运镜为{camera}"));
+    }
+    if let Some(lens) = shot.lens.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        rules.push(format!("镜头与透视：{}", take_chars(lens, 60)));
+    }
+    if let Some(light) = shot.lighting.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        rules.push(format!("光线与色彩：{}", take_chars(light, 80)));
+    }
+    if !shot.action_beats.is_empty() {
+        let beats = shot
+            .action_beats
+            .iter()
+            .map(|beat| format!("「{}」", take_chars(beat.trim(), 60)))
+            .collect::<Vec<_>>()
+            .join("，然后");
+        rules.push(format!(
+            "动作按顺序发生：{beats}。全部动作在约 {seconds} 秒内完成，这是一个连续镜头，不切镜、不跳切、不出现转场"
+        ));
+    } else {
+        rules.push(format!("这是单独一个连续镜头，只表现一个动作，时长约 {seconds} 秒，不切镜"));
+    }
+    if let Some(end) = shot.end_state.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        rules.push(format!("最后一帧的画面状态：{}", take_chars(end, 80)));
+    }
+    // The cinematography rules are the point of a shot plan, so they are never
+    // what gets shortened. Only the free-text subject yields space.
+    let rule_text = rules.join("；");
+    let fixed_tail = format!(
+        "风格：{anchor}。构图与安全区：{composition}禁止：画面中不要出现任何文字、字幕、数字标注、水印、台标、logo 或界面按钮；不要模仿真实新闻/聊天/软件界面截图；不出现真实名人、真实未成年人或敏感身份信息；不出现夸大功效的商品特写。"
+    );
+    let framing = fixed_tail.chars().count() + "主体与内容：。镜头要求：。".chars().count() + rule_text.chars().count() + 1;
+    let subject_budget = MAX_PROMPT_CHARS.saturating_sub(framing).max(80);
+    let subject = subject_block(project, scene, description);
+    let subject = if subject.is_empty() { "与本条选题相关的具体场景，突出一个清晰主体".to_string() } else { subject };
+    let subject = subject.trim_end_matches('。').to_string();
+    let subject = take_chars(&subject, subject_budget);
+    format!("主体与内容：{subject}。镜头要求：{rule_text}。{fixed_tail}")
+}
+
+/// True when `size` is a valid WxH pair with the same orientation as the canvas.
+fn size_matches_canvas(size: &str, width: u32, height: u32) -> bool {
+    let Some((w, h)) = size.trim().split_once('x') else {
+        return false;
+    };
+    let (Ok(w), Ok(h)) = (w.parse::<u32>(), h.parse::<u32>()) else {
+        return false;
+    };
+    if w == 0 || h == 0 {
+        return false;
+    }
+    if width == height {
+        w == h
+    } else if width > height {
+        w > h
+    } else {
+        w < h
     }
 }

@@ -87,14 +87,24 @@ trash/                       回收站项目
 
 - `frameflow-core::content` 定义 `ContentKind`（目前 `video`、`interest_card`）、固定顺序的 `PipelineStage`（`research` → `topic` → `production` → `review` → `publish`）与 `StageState`（`todo` / `current` / `done` / `blocked`）。
 - `crates/frameflow-app/src/pipeline.rs` 的 `ProjectStrategy` 是内容策略接口：`list`、`workflow`、`action`。`strategy_for(kind)` 的 `match` 穷尽：新增 `ContentKind` 而不实现策略会编译失败。流程层、bridge、MCP 不写按类型分支。
-- `VideoStrategy` 复用原有 `Project` 的脚本、QA、交付包、AI 预审、人工结论与发布记录推导阶段；`InterestCardStrategy` 复用官方兴趣卡 CLI 与本地版本哈希（`verify` / `precheck` / `submit` 成功记录与当前哈希比较，内容变化自动失效）。
+- `VideoStrategy` 复用原有 `Project` 的脚本、QA、交付包、AI 预审、人工结论与发布记录推导阶段；视频的五个大步骤还可继续拆成固定小步骤（`ContentStageView.substeps`，例如制作阶段 3.1 台本制作 → 3.2 配音 → 3.3 分镜 → 3.4 制作 → 3.5 检查 → 3.6 成片，审核 4.1 AI 预审 / 4.2 人工审核，发布 5.1 发布预览 / 5.2 逐账号提交）。项目摘要另带 `current_substep`（如 `3.2 配音`），由同一套真实数据推导，不单独持久化。`InterestCardStrategy` 复用官方兴趣卡 CLI 与本地版本哈希（`verify` / `precheck` / `submit` 成功记录与当前哈希比较，内容变化自动失效）。
 - `StudioService::content_projects / content_workflow / content_action` 是统一入口。`/api/content/kinds`、`/api/content/projects`、`/api/content/projects/<kind>/<id>` 与 `POST /api/content/actions` 暴露同一抽象；MCP 增加只读的 `frameflow_content_projects` / `frameflow_content_workflow`。`content_action` 只供桌面进程内 bridge 使用，人工审核与真实发布仍走原确认流程。
-- 桌面「项目」页（`ui/content_projects.js`）显示视频与兴趣卡的同一条五步流程条，并可筛选类型；视频进入原视频工作台，兴趣卡进入兴趣卡工作页（`#/interest-cards/<id>`）。兴趣卡专用工作区（`ui/interest_cards.js`）仍负责授权、创作者中心列表与细项动作。
+- 桌面「项目」页（`ui/content_projects.js`）显示视频与兴趣卡的同一条五步流程条，视频卡片另标出当前小步骤（如 `3.2 配音`），并可筛选类型；视频进入原视频工作台（`GET /api/projects/<id>` 同时返回 `workflow`，工作台展示五步流程及 3.1–3.6 小步骤进度），兴趣卡进入兴趣卡工作页（`#/interest-cards/<id>`）。兴趣卡专用工作区（`ui/interest_cards.js`）仍负责授权、创作者中心列表与细项动作。
 - 兴趣卡本身是独立体裁：官方 CLI（`@open-dy/interest-card-cli`）管理平台沙箱工程，本工作区保存拉取副本 `interest-cards/<id>` 与 `data/interest-cards.json` 登记；不读取/保存凭据。`create` 需 `confirmed`；`submit` 需 `confirmed` + `confirmed_revision` 与当前本地哈希一致。详见 [兴趣卡与统一项目](INTEREST_CARDS.md)。
+
+### 4.6 智能体团队与声明式编排（OCCA 风格）
+
+- `frameflow-core::agents` 定义声明式团队蓝图：`AgentTeam`（名称、协作模式 `hierarchical` / `sequential`）、`AgentSpec`（唯一 `leader` 主 Agent + 通过 `reports_to` 组成层级的子 Agent、职责、工作指令）与 `AgentTaskSpec`（任务名称、负责 Agent、动作、`depends_on` 依赖 DAG、`mode` = `auto` / `confirm` / `human`、`optional`、`enabled`）。`ACTIONS` 是固定能力目录：`generate_script`、`prepare_assets`、`synthesize_voice`、`render_video`、`ai_review`，以及两个 `human_gate` 动作 `human_review`、`publish`。`validate_team` 校验：唯一且启用的主 Agent、汇报关系无环并最终指向主 Agent、任务依赖无环且启用任务不依赖停用任务、人工关口只能设为 `human`、非人工动作不能设为 `human`。
+- 内置方案 `standard`（沿用原 6 角色创作组）、`lean`（精简创作组）、`deep`（分层深度创作组）；用户方案保存在 SQLite `agent_teams` 表，`GET/POST /api/teams`、`DELETE /api/teams/<id>` 读写；内置方案不可修改或删除，只能复制。项目通过 `POST /api/projects/<id>/team/bind` 绑定方案（保存在 `Project.team.team_id`；方案被删除时自动回退 `standard`）。
+- **状态来自真实产物**：`project_team` 的 `team.tasks` / `agents` / `next_task` 由脚本、配音时间轴、QA/交付包、AI 预审、人工结论与发布记录实时推导；只有失败/跳过与显式重试记录从运行快照叠加。`TeamState` 的 `team_id`、`run`、`history` 都属于团队簿记，`Project::content_revision()` 会清空整个 `team` 字段，因此切换方案、写运行日志或交接不会让审核/编辑版本失效。
+- **分阶段编排**：`studio/production.rs` 把制作拆成 `voice_stage_locked`（配音+时间轴）与 `render_stage_locked`（渲染+QA+交付包），`produce_locked` 复用同一对函数保持原行为不变；编排动作对应：`generate_script` → 生成脚本，`prepare_assets` → 只自动绑定带「允许托管使用」标签的匹配图片（其余仅建议），`synthesize_voice` / `render_video` / `ai_review` → 独立阶段（缓存命中即复用）。
+- **运行器（`frameflow-app/src/team.rs`）**：`POST /api/projects/<id>/team/orchestrate` 接受 `{mode: "step"|"auto", revision?}`，`prepare_team_run` 校验内容版本与发布状态并持久化运行快照（历史运行最多保留 10 条），随后 `tokio::spawn` 执行 `execute_team_run`；`GET /api/projects/<id>/team` 返回瞬态 `activity`（仅内存，重启不会伪装成运行中）。`step` 只执行一个任务后停下（`ready`）；`auto` 连续执行自动任务，遇到 `confirm` 任务停在 `waiting_confirm`、遇到人工关口停在 `waiting_human`、失败即停（不静默重试可能计费的调用）、可 `POST /api/projects/<id>/team/cancel` 在当前步骤完成后停止。每次运行保存 `steps` 快照与 `events` 日志，成功交接写入 `team.handoffs`。
+- 旧接口 `POST /api/projects/<id>/team/advance` 与 `advance_team` 保留兼容（仍按 `script`/`produce`/`review` 旧步骤推进），桌面项目页改用粒度编排器。
+- **桌面界面**：侧栏「智能体」入口（`#/agents`）提供编排台：项目列表、主 Agent 卡片（实时状态/进度/自动运行/单步/停止排队/切换团队方案）、任务 DAG 卡片、主子 Agent 层级树、运行与交接日志、历史运行；`#/agents/teams` 是团队方案库与可视化编辑器（成员/汇报对象/职责指令、任务/动作/依赖/执行方式/可选/启用/排序），支持复制内置方案、保存自定义方案、应用到项目。`GET /api/agents/overview` 为编排台与顶部 AI 指示器提供跨项目汇总。项目页创作组面板同步显示任务轨道、成员任务、运行状态，并轮询实时进度。
 
 ## 5. 桌面应用（Tauri 2）
 
-- **静态界面**：`crates/frameflow-desktop/ui/` 是原中文界面。没有 Node 构建步骤；`build.rs` 把 10 个模块 JS 合并进 `app.bundle.js`，把 12 个 CSS 合并为 `app.bundle.css`，`index.html` 引用这两个文件。Tauri 以 `frontendDist` 提供静态资源；`withGlobalTauri=true` 暴露 `window.__TAURI__.core.invoke`。
+- **静态界面**：`crates/frameflow-desktop/ui/` 是原中文界面。没有 Node 构建步骤；`build.rs` 把 14 个模块 JS 合并进 `app.bundle.js`，把 16 个 CSS 合并为 `app.bundle.css`，`index.html` 引用这两个文件。Tauri 以 `frontendDist` 提供静态资源；`withGlobalTauri=true` 暴露 `window.__TAURI__.core.invoke`。
 - **IPC**：`api_call(method, path, body)` 是唯一的 JSON 命令入口；`path` 沿用原来的 `/api/...` 操作 ID（含查询串）。它调用 `frameflow_bridge::dispatch(service, method, path, body, None)`，返回 `Value`，失败时以 `{code, message}` 序列化给 JS。原 JS 的 `api()` 只把 `fetch` 换成 `invoke`，并保留 `AbortSignal` 超时语义与错误字段。
 - **文件/图片/视频**：`ff://` 自定义协议（Windows 上层是 `http://ff.localhost/...`）经 `dispatch` 的 GET 分支读取项目文件、素材缩略图、TTS 试听 WAV。项目文件保留 Range 语义（200/206/416、`Content-Range`、`Accept-Ranges`）；视频 seek 依赖它。只允许经过项目/素材 ID 校验的已知文件，不暴露任意路径。
 - **下载/打开**：`save_project_file(projectId, kind)` 先经 bridge 校验并取得字节，再用系统保存对话框选择目的路径写入；`open_project_file` 用系统默认程序打开视频/封面/字幕/包元数据；外部 http(s) 链接用 `open_external`（opener 插件）在系统浏览器打开。旧的 `<a download>` 与 `target="_blank"` 行为由 JS 捕获处理。

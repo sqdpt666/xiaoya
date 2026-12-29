@@ -4,13 +4,74 @@
 
 ## 设置与诊断
 
-在「模型与配音」按区保存设置，当前桌面进程的后续任务立即读取，首次保存前备份到 `data/config.backup.toml`。直接修改 `config.toml` 或环境变量后，重启桌面应用（以及已运行的 MCP 进程）才会生效。桌面设置页面可选择已配置的本地 CLI，但不能设置命令或参数；自定义命令与参数请直接编辑 `config.toml`。从 2026-12-24 起，「设置 → 更多设置 → 渠道与数据源」集中管理抖音 CLI、剪映 MCP、外部发布桥、兴趣卡、TikHub 与热点数据源；核心成片由内置渲染器 + FFmpeg 完成，**不要求开启剪映或 TikHub**。
+「设置」页使用左侧分类菜单：**模型渠道、脚本写作、配音、生成与工具、渠道与数据源、本机工作区、视频工具与字体、关于与更新**。设置按区保存，当前桌面进程的后续任务立即读取，首次保存前备份到 `data/config.backup.toml`。直接修改 `config.toml` 或环境变量后，重启桌面应用（以及已运行的 MCP 进程）才会生效。桌面设置页面可选择已配置的本地 CLI，但不能设置命令或参数；自定义命令与参数请直接编辑 `config.toml`。「本机工作区」是这台电脑上保存项目、素材、知识库、抖音账号资料与配置的文件夹（默认 `%APPDATA%\top.pengtao666.xiaoya\workspace`），不需要云账号，也不与某个抖音账号绑定——一个工作区可以保存多个抖音账号资料；更换工作区的入口在「设置 → 本机工作区」。
+
+## 模型渠道与自动降级
+
+`[[channels.items]]` 是有序的渠道列表，一个渠道 = 一个服务商连接（`base_url` + 密钥环境变量 `api_key_env`），可以同时声明 `llm`（大模型）、`image`（生图）、`video`（生视频）、`speech`（语音合成）四种能力。每种能力都有独立的 `enabled`、模型与参数，以及可选的 `base_url` / `api_key_env` 覆盖（默认沿用渠道字段）。
+
+- **调用顺序** = 渠道列表顺序。大模型按 `llm` 能力的启用渠道依次调用；生图 / 生视频 / 语音同理，只在声明了对应能力的渠道之间排队。
+- **自动降级**（`[channels] fallback = true`，默认开启）：当前渠道明确拒绝（HTTP 401/402/403/429、额度/余额不足提示、鉴权失败、上下文超限、无法连接）且尚未产生结果时，自动尝试下一个可用渠道。**超时、连接中断等结果未知的情况、以及视频任务一旦提交（已有远端任务 id）后不会再换渠道或重复提交**，避免重复计费。每次生成任务会记录实际使用的渠道与是否降级。
+- **大模型上下文**：`llm.context_tokens`（上下文窗口，token）用于估算并裁剪参考资料 / 本地素材清单、压缩工具对话中的旧消息，并给输出预留空间；`llm.max_output_tokens`（最大输出，token）在请求中作为 `max_tokens` 发送，留空则保持模型默认行为。两者都留空时行为与旧版一致。
+- **模式开关**：`ai.provider = "openai"` 且存在启用的大模型渠道时，脚本写作 / 预审 / 委托使用渠道链；`tts.provider = "openai" | "volc"` 且存在启用的语音合成渠道时，配音使用渠道链。`builtin` / `cli` / `system` / `jianying` / `silence` 等本地方式不受渠道影响。在界面保存渠道时，若脚本写作仍是默认的 `builtin` 且首次启用大模型渠道，会自动切到 `openai`；若配音仍是默认系统语音，会切到首个启用的语音合成渠道。
+- **旧配置兼容**：旧工作区只有 `[ai]` / `[tts]` / `[capabilities.image|video]` 单模型配置时，打开应用会在内存中迁移为一个 `id = "default"` 的渠道；在下一次保存时写入 `[[channels.items]]`。旧字段仍作为主渠道的镜像保留，因此旧版本或手工脚本读写这些字段依然有效。
+
+```toml
+[channels]
+fallback = true
+
+[[channels.items]]
+id = "volc"
+name = "火山方舟"
+enabled = true
+base_url = "https://ark.cn-beijing.volces.com/api/v3"
+api_key_env = "ARK_API_KEY"
+timeout_secs = 120
+
+[channels.items.llm]
+enabled = true
+model = "doubao-seed-1-6-250615"
+context_tokens = 128000
+max_output_tokens = 4096
+temperature = 0.6
+reasoning_effort = "medium"
+send_temperature = true
+
+[channels.items.image]
+enabled = true
+protocol = "volc_image"
+model = "doubao-seedream-4-0-260415"
+size = "2048x2048"
+
+[channels.items.speech]
+enabled = true
+protocol = "volc"
+model = "seed-tts-3.0"
+voice = "zh_female_vv_uranus_bigtts"
+rate = 0
+base_url = ""
+api_key_env = "VOLC_TTS_API_KEY"
+
+[[channels.items]]
+id = "backup"
+name = "备用渠道"
+enabled = true
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+
+[channels.items.llm]
+enabled = true
+model = "gpt-4.1-mini"
+context_tokens = 128000
+max_output_tokens = 4096
+```
 
 脚本支持内置离线提纲、OpenAI 兼容聊天接口或本地 Agent CLI。OpenAI 兼容模式的请求支持以下参数：
 
 - `temperature`（0–2）与 `send_temperature`：关闭发送开关时不携带温度，由模型默认决定。启用思考强度（非 `none`）时自动不发送温度，避免部分推理模型拒绝自定义温度。
 - `reasoning_effort`：`none`、`minimal`、`low`、`medium`、`high`，留空时向模型默认行为。它通过 OpenAI Chat Completions 的顶层 `reasoning_effort` 字段发送，只对支持该参数的模型/网关生效；不支持时请明确设为“跟随模型”，或换用支持该参数的模型。脚本生成、AI 预审和委托的模型规划共用这套配置。
-- 温度与思考强度在「模型与配音 → 脚本模型」选择 OpenAI 兼容 API 后显示。内置离线提纲不调用模型，因此不发送这两个参数。
+- `context_tokens`（上下文窗口，token）与 `max_output_tokens`（最大输出，token）：在「模型渠道 → 大模型能力」中配置（旧配置也可写在 `[ai]`）。设置上下文窗口后，小芽会按保守估算裁剪参考资料、素材清单与工具对话中的旧消息并预留输出空间；设置最大输出后会作为 `max_tokens` 发送，部分推理模型不支持该字段时可留空。留空表示跟随模型默认行为。
+- 温度、思考强度与上下文窗口在「设置 → 模型渠道 → 编辑渠道 → 大模型」中配置；内置离线提纲不调用模型，因此不发送这些参数。
 
 配音支持 **火山引擎豆包语音（原生 2.0 双向 WebSocket / 3.0 HTTP 流式）**、Windows 系统语音、OpenAI 兼容语音、本地 CLI、静音测试，以及实验性的**剪映配音**（见下节）。豆包语音的 `model` 填资源 ID（如 `seed-tts-2.0`、`seed-tts-3.0`），`voice` 填音色 ID，`api_key_env` 默认 `VOLC_TTS_API_KEY`。为兼容旧工作流，如果没有设置环境变量，会仅从 `~/.config/auto-video-workflow/volc.env` 读取 `VOLC_TTS_API_KEY`（或旧版 `VOLC_TTS_APP_ID` + `VOLC_TTS_ACCESS_TOKEN`）以及默认 `VOLC_TTS_RESOURCE_ID` / `VOLC_TTS_SPEAKER`；密钥不写入配置、不返回界面、不记录日志。豆包的 `rate` 档位为 -5 到 10，映射为原始 `speech_rate` 的 -50% 到 +100%；`tts.base_url` 留空使用官方服务。仍支持其他语音提供方：系统语音可在本机音色列表选择；第三方接口要求 HTTPS，本机回环允许 HTTP。在线试听会发送至多 200 字的文本并可能计费，设置页检测结果不代表上游授权、额度或实际音质有效。
 

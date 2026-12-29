@@ -31,7 +31,7 @@
     const updated = project.updated_at && typeof fmtDate === "function" ? fmtDate(project.updated_at) : "时间未返回";
     const topicLine = project.topic && project.topic !== project.title ? `<p class="cp-card-topic">${esc(project.topic)}</p>` : "";
     const workbench = project.workbench || (kind === "video" ? `#/projects/${encodeURIComponent(project.id)}` : kind === "image_text" ? `#/image-text/${encodeURIComponent(project.id)}` : "#/interest-cards");
-    const findText = [project.title, project.topic || "", project.id, project.status || "", project.current_stage_label || "", kind, ...accounts].join(" ");
+    const findText = [project.title, project.topic || "", project.id, project.status || "", project.current_stage_label || "", project.current_substep || "", kind, ...accounts].join(" ");
     // Video cards share the same "who acts next" model as the home inbox and
     // project page. Interest cards keep their strategy-provided status.
     const full = kind === "video" && typeof projectById === "function" ? projectById(project.id) : null;
@@ -50,6 +50,7 @@
       <h3 class="cp-title"><a href="${esc(workbench)}">${esc(project.title || project.id)}</a></h3>
       ${topicLine}
       ${contentPipelineBar(project, shortLabels)}
+      ${project.current_substep ? `<p class="cp-substep">${icon("arrow-right")}当前小步骤：${esc(project.current_substep)}</p>` : ""}
       <div class="cp-meta"><span>${icon("calendar")}${esc(updated)}</span><span>${icon(kind === "interest_card" ? "cards" : kind === "image_text" ? "assets" : "douyin")}${esc(accountText)}</span></div>
       <div class="cp-foot"><span class="cp-next${attention ? ` cp-next--${esc(attention.owner)}` : ""}">${esc(nextText)}</span><a class="btn ${attention && !live && attention.priority >= 70 ? "btn-primary" : "btn-secondary"} btn-sm" href="${esc(workbench)}">${esc(cta)}${icon("arrow-right")}</a></div>
     </article>`;

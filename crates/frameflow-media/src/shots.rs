@@ -255,6 +255,7 @@ mod tests {
                 "冲洗滤纸".into(),
             ],
             b_roll_query: None,
+            directing: None,
             start_sec: 0.,
             end_sec: 4.,
             speech_end_sec: 4.,
@@ -285,6 +286,9 @@ mod tests {
             let scene = SceneRender {
                 spoken: false,
                 mascot: None,
+                directing: None,
+                headline: "沿接缝折好".into(),
+                chapters: Vec::new(),
                 index: 0,
                 start: 0,
                 end: 100,

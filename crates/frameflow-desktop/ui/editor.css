@@ -102,6 +102,7 @@
 #script-editor-form .se-ai .text-area { min-height: 54px; height: 54px; font-size: 12.5px; }
 #script-editor-form .se-ai-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 #script-editor-form .se-ai-confirm { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-soft, #444); }
+#script-editor-form .se-ai-frames { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 8px; }
 #script-editor-form .se-ai-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 #script-editor-form .se-ai-controls .select-input { min-height: 32px; padding-block: 4px; font-size: 12px; }
 #script-editor-form .se-ai-status { margin: 0; font-size: 11.5px; color: var(--muted, #6b6b6b); }

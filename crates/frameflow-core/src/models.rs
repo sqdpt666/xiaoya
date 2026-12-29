@@ -101,6 +101,116 @@ pub struct Scene {
     /// only: it does not mean the source was independently verified.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub source_refs: Vec<u32>,
+    /// Optional director's notes for a scene: who speaks, which chapter it
+    /// belongs to, program-drawn stage objects and the cinematography contract
+    /// for a generated clip. Omit it entirely for legacy scripts so their
+    /// hashes, cached voices and renders stay byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub directing: Option<SceneDirection>,
+}
+
+/// Chapter outline of a script. Chapters are titles only; their on-screen
+/// timing is derived from the real narration after voice synthesis.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Chapter {
+    pub id: String,
+    /// Short tab label, ideally 3–6 Chinese characters.
+    pub title: String,
+}
+
+/// One object on a scene's stage, drawn by the renderer (never by an image
+/// model). Objects stay on screen and accumulate from beat to beat, which is
+/// how an explainer keeps changing every 1–2 seconds without cutting.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StageElement {
+    /// `card` `chip` `app` `blob` `monitor` `arrow` `check` `gauge` `stack`
+    /// `counter` (see `validation::STAGE_KINDS`).
+    pub kind: String,
+    /// Label or, for `app`, the tile letters (e.g. `Ps`). `*word*` is
+    /// highlighted in the accent colour.
+    #[serde(default)]
+    pub text: String,
+    /// Top-left position as a fraction of the stage area (0..1).
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    /// Width as a fraction of the stage area width (0..1).
+    #[serde(default = "default_stage_width")]
+    pub w: f32,
+    /// Fraction of the scene (0..1) at which the object pops in.
+    #[serde(default)]
+    pub show_at: f32,
+    /// Fraction of the scene at which the object leaves; it stays until the
+    /// end of the scene when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hide_at: Option<f32>,
+}
+
+fn default_stage_width() -> f32 {
+    0.5
+}
+
+/// Cinematography contract handed to a video generation model. Every field is
+/// optional; each one that is present is compiled into an explicit prompt
+/// instruction (and, where the provider supports it, a native parameter)
+/// instead of being left to chance.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ShotSpec {
+    /// See `validation::SHOT_SIZES`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shot_size: Option<String>,
+    /// See `validation::CAMERA_MOVES`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<String>,
+    /// Lens / perspective note, e.g. `24mm 超广角` or `85mm 长焦浅景深`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lens: Option<String>,
+    /// Light and colour note, e.g. `室内暖白炽灯，窗外深蓝夜色`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lighting: Option<String>,
+    /// Action beats in order, one short clause each. The clip must complete
+    /// them within its duration.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub action_beats: Vec<String>,
+    /// What the last frame must look like, used as the bridge into the next
+    /// shot (a wipe, a flash, an occlusion...).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_state: Option<String>,
+    /// Fixed seed for reproducible retries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct SceneDirection {
+    /// `presenter` (default) or `buddy`: who narrates this scene.
+    pub speaker: String,
+    /// Id of a `Script.chapters` entry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stage: Vec<StageElement>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shot: Option<ShotSpec>,
+}
+
+impl Default for SceneDirection {
+    fn default() -> Self {
+        Self {
+            speaker: "presenter".into(),
+            chapter: None,
+            stage: Vec::new(),
+            shot: None,
+        }
+    }
+}
+
+impl SceneDirection {
+    pub fn buddy_speaks(&self) -> bool {
+        self.speaker == "buddy"
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -120,6 +230,8 @@ pub struct Script {
     pub scenes: Vec<Scene>,
     #[serde(default)]
     pub sources: Vec<Source>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<Chapter>,
     #[serde(default)]
     pub ai_generated: bool,
     #[serde(default = "default_language")]
@@ -254,6 +366,17 @@ pub struct TimedScene {
     /// End of audible narration (subtitle timing is calculated inside this).
     pub speech_end_sec: f64,
     pub duration_sec: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub directing: Option<SceneDirection>,
+}
+
+/// Chapter timing measured from the synthesized narration.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TimedChapter {
+    pub id: String,
+    pub title: String,
+    pub start_sec: f64,
+    pub end_sec: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -268,6 +391,8 @@ pub struct Timeline {
     pub script_hash: String,
     pub scenes: Vec<TimedScene>,
     pub subtitles: Vec<SubtitleCue>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<TimedChapter>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -428,6 +553,21 @@ pub struct TeamMember {
     pub detail: String,
     #[serde(default)]
     pub updated_at: Option<String>,
+    /// `leader` or `specialist` when the member comes from a team blueprint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// Id of the agent this member reports to (absent for the leader).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reports_to: Option<String>,
+    /// Ids of the team tasks assigned to this agent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tasks: Vec<String>,
+    /// The task this agent is working on or waiting to run next.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_task: Option<String>,
+    /// Standing instructions shown in the agent team editor/board.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instructions: Option<String>,
 }
 
 /// A recorded hand-off between two roles, newest last.
@@ -455,6 +595,16 @@ pub struct TeamState {
     /// True when the step needs the operator to confirm before it runs.
     pub needs_confirmation: bool,
     pub updated_at: Option<String>,
+    /// Bound team blueprint id. `None` means the built-in standard team.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_id: Option<String>,
+    /// Latest orchestration run. Bookkeeping only: excluded from
+    /// `content_revision`, so writing run logs never invalidates a review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run: Option<crate::agents::TeamRun>,
+    /// Earlier runs, newest first, capped by the service.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<crate::agents::TeamRun>,
 }
 
 /// A locally persisted TikHub (Douyin App V3) response. The cache key is
@@ -592,8 +742,10 @@ impl Project {
     /// a pending review.
     pub fn content_revision(&self) -> crate::Result<String> {
         let mut copy = self.clone();
-        copy.team.handoffs.clear();
-        copy.team.updated_at = None;
+        // Team bookkeeping (hand-offs, run logs, bound blueprint) is not
+        // content: recording a hand-off or an orchestration run must never
+        // invalidate the operator's edit or a pending review.
+        copy.team = TeamState::default();
         crate::util::stable_json_hash(&copy)
     }
 }

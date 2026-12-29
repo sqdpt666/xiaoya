@@ -887,6 +887,7 @@ mod tests {
             .contains("super-secret-key"));
         assert_eq!(
             v3_speed(&TtsConfig {
+                partner_voice: None,
                 rate: 10,
                 ..Default::default()
             }),
@@ -894,6 +895,7 @@ mod tests {
         );
         assert_eq!(
             v3_speed(&TtsConfig {
+                partner_voice: None,
                 rate: -10,
                 ..Default::default()
             }),
@@ -901,6 +903,7 @@ mod tests {
         );
         assert_eq!(
             speech_rate(&TtsConfig {
+                partner_voice: None,
                 rate: 1,
                 ..Default::default()
             }),
@@ -953,6 +956,7 @@ mod tests {
 
     fn mock_config(base_url: String, model: &str, env: &str) -> TtsConfig {
         TtsConfig {
+            partner_voice: None,
             provider: frameflow_core::config::TtsProviderKind::Volc,
             voice: Some("unit_voice".into()),
             model: model.into(),

@@ -41,6 +41,35 @@ fn parse_json(payload: String, label: &str) -> std::result::Result<Value, (Strin
         .map_err(|_| invalid_response(&format!("{label}返回了无法解析的 JSON。")))
 }
 
+/// Options that make a generated clip follow a plan instead of leaving it
+/// to chance. Every field is optional; a protocol only sends the ones it
+/// supports natively, and nothing is silently added to protocols without them.
+pub(super) struct VideoSubmitOptions {
+    /// Fixed seed (Volcengine / Qwen gateways that accept it).
+    pub seed: Option<u64>,
+    /// First frame as a data URL (image-to-video).
+    pub first_frame: Option<String>,
+    /// Last frame as a data URL (first/last-frame generation).
+    pub last_frame: Option<String>,
+    /// Negative prompt for protocols with a native field.
+    pub negative_prompt: Option<String>,
+    /// Keep the prompt exactly as written: disables the provider's prompt
+    /// rewriting so shot size, camera and action beats survive.
+    pub precise: bool,
+}
+
+impl Default for VideoSubmitOptions {
+    fn default() -> Self {
+        Self {
+            seed: None,
+            first_frame: None,
+            last_frame: None,
+            negative_prompt: None,
+            precise: false,
+        }
+    }
+}
+
 /// Submit exactly one remote video task. The returned id must be persisted by
 /// the caller before polling; the caller never calls this again for the same
 /// job once an id (or unknown outcome) exists.
@@ -51,6 +80,7 @@ pub(super) async fn submit_video(
     prompt: &str,
     size: &str,
     seconds: u32,
+    options: &VideoSubmitOptions,
 ) -> std::result::Result<String, (String, String)> {
     let base = cfg.base_url.trim().trim_end_matches('/');
     let timeout = cfg.timeout_secs.clamp(10, 3600);
@@ -81,10 +111,19 @@ pub(super) async fn submit_video(
                 .ok_or_else(|| invalid_response("视频任务响应缺少 id，无法轮询结果。"))
         }
         VideoProtocol::MiniMaxVideo => {
-            let body = json!({
+            let mut body = json!({
                 "model": cfg.model.trim(), "prompt": prompt, "duration": seconds,
-                "resolution": minimax_resolution_for_size(size), "prompt_optimizer": true,
+                "resolution": minimax_resolution_for_size(size),
+                // The optimizer rewrites the prompt; keep it only when no shot
+                // plan was given so camera/action instructions stay intact.
+                "prompt_optimizer": !options.precise,
             });
+            if let Some(first) = &options.first_frame {
+                body["first_frame_image"] = json!(first);
+            }
+            if let Some(last) = &options.last_frame {
+                body["last_frame_image"] = json!(last);
+            }
             let response = client
                 .post(format!("{base}/video_generation"))
                 .bearer_auth(key)
@@ -106,11 +145,26 @@ pub(super) async fn submit_video(
                 .ok_or_else(|| invalid_response("MiniMax 视频响应缺少 task_id。"))
         }
         VideoProtocol::VolcVideo => {
-            let body = json!({
-                "model": cfg.model.trim(), "content": [{"type": "text", "text": prompt}],
-                "duration": seconds, "ratio": aspect_ratio_from_size(size),
+            let mut content = Vec::new();
+            // Keyframes are exclusive with reference images on this protocol;
+            // when frames are given the ratio follows the first frame.
+            if let Some(first) = &options.first_frame {
+                content.push(json!({"type": "image_url", "image_url": {"url": first}, "role": "first_frame"}));
+            }
+            if let Some(last) = &options.last_frame {
+                content.push(json!({"type": "image_url", "image_url": {"url": last}, "role": "last_frame"}));
+            }
+            content.push(json!({"type": "text", "text": prompt}));
+            let mut body = json!({
+                "model": cfg.model.trim(), "content": content,
+                "duration": seconds,
+                "ratio": if options.first_frame.is_some() { "adaptive" } else { aspect_ratio_from_size(size) },
                 "resolution": volc_resolution_for_size(size),
+                "watermark": false,
             });
+            if let Some(seed) = options.seed {
+                body["seed"] = json!(seed);
+            }
             let response = client
                 .post(format!("{base}/contents/generations/tasks"))
                 .bearer_auth(key)
@@ -129,9 +183,48 @@ pub(super) async fn submit_video(
                 .ok_or_else(|| invalid_response("方舟视频响应缺少任务 id。"))
         }
         VideoProtocol::QwenVideo => {
+            // Wan 3.x takes frames in `input.media`; Wan 2.x uses dedicated
+            // first/last frame fields and `img_url` for a single first frame.
+            let modern = {
+                let model = cfg.model.trim().to_ascii_lowercase();
+                model.starts_with("wan3") || model.starts_with("happywan")
+            };
+            let mut input = json!({"prompt": prompt});
+            let mut media = Vec::new();
+            match (&options.first_frame, &options.last_frame) {
+                (Some(first), Some(last)) if modern => {
+                    media.push(json!({"type": "first_frame", "url": first}));
+                    media.push(json!({"type": "last_frame", "url": last}));
+                }
+                (Some(first), Some(last)) => {
+                    input["first_frame_url"] = json!(first);
+                    input["last_frame_url"] = json!(last);
+                }
+                (Some(first), None) => {
+                    if modern {
+                        media.push(json!({"type": "first_frame", "url": first}));
+                    } else {
+                        input["img_url"] = json!(first);
+                    }
+                }
+                _ => {}
+            }
+            if !media.is_empty() {
+                input["media"] = json!(media);
+            }
+            if let Some(negative) = &options.negative_prompt {
+                input["negative_prompt"] = json!(negative);
+            }
+            let mut parameters = json!({"size": size.trim().replace('x', "*"), "duration": seconds});
+            parameters["watermark"] = json!(false);
+            if !modern {
+                parameters["prompt_extend"] = json!(!options.precise);
+            }
+            if let Some(seed) = options.seed {
+                parameters["seed"] = json!(seed);
+            }
             let body = json!({
-                "model": cfg.model.trim(), "input": {"prompt": prompt},
-                "parameters": {"size": size.trim().replace('x', "*"), "duration": seconds},
+                "model": cfg.model.trim(), "input": input, "parameters": parameters,
             });
             let response = client
                 .post(format!("{base}/services/aigc/video-generation/video-synthesis"))

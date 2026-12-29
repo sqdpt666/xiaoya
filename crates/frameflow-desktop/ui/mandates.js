@@ -136,7 +136,7 @@
             <p class="form-note">${icon("shield")}评估只生成方案。核对账号、审批方式和每日上限后，再决定是否启动。</p>
           </div>
         </fieldset>
-        <div class="panel-foot"><span>${evaluation} <a class="md-link" href="#/settings">模型与配音设置</a></span><div class="md-actions">${m ? action("cancel", "返回原方案") : ""}<button class="btn btn-primary" type="submit" ${busy ? "disabled" : ""}>${m ? "重新评估" : "评估目标"}${icon("arrow-right")}</button></div></div>
+        <div class="panel-foot"><span>${evaluation} <a class="md-link" href="#/settings/channels">模型渠道设置</a></span><div class="md-actions">${m ? action("cancel", "返回原方案") : ""}<button class="btn btn-primary" type="submit" ${busy ? "disabled" : ""}>${m ? "重新评估" : "评估目标"}${icon("arrow-right")}</button></div></div>
       </form>`;
     }
 

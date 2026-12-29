@@ -8,9 +8,13 @@ impl StudioService {
     pub fn settings_view(&self) -> SettingsView {
         let cfg = self.cfg();
         let system_voices = installed_voices(false);
-        let (ai_ready, ai_detail) = ai_readiness(&cfg.ai);
+        let (ai_ready, ai_detail) = ai_candidates_readiness(&cfg);
         let (tts_ready, tts_detail) = if cfg.tts.provider == TtsProviderKind::Jianying {
             jianying_tts_readiness(cfg.jianying.enabled, cfg.jianying.allow_write_tools)
+        } else if matches!(cfg.tts.provider, TtsProviderKind::OpenAi | TtsProviderKind::Volc)
+            && cfg.channels.items.iter().any(|channel| channel.speech.is_some())
+        {
+            tts_candidates_readiness(&cfg, &system_voices)
         } else {
             tts_readiness(&cfg.tts, &system_voices)
         };
@@ -26,6 +30,8 @@ impl StudioService {
                 timeout_secs: cfg.ai.timeout_secs,
                 temperature: cfg.ai.temperature,
                 reasoning_effort: cfg.ai.reasoning_effort.clone(),
+                context_tokens: cfg.ai.context_tokens,
+                max_output_tokens: cfg.ai.max_output_tokens,
                 send_temperature: cfg.ai.send_temperature,
                 extra_instructions: cfg.ai.extra_instructions.clone(),
                 cli: cli_settings_view(&cfg.ai.cli),
@@ -54,6 +60,7 @@ impl StudioService {
                 rate: cfg.tts.rate,
                 trailing_silence_ms: cfg.tts.trailing_silence_ms,
                 min_scene_secs: cfg.tts.min_scene_secs,
+                partner_voice: cfg.tts.partner_voice.clone(),
                 cli: cli_settings_view(&cfg.tts.cli),
             },
             video: VideoSettingsView {
@@ -126,6 +133,35 @@ impl StudioService {
         }
         if let Some(value) = patch.send_temperature {
             ai.send_temperature = value;
+        }
+        if let Some(value) = patch.context_tokens {
+            if value == 0 {
+                ai.context_tokens = None;
+            } else if (1024..=10_000_000).contains(&value) {
+                ai.context_tokens = Some(value);
+            } else {
+                return Err(FrameError::Validation(
+                    "大模型上下文窗口应在 1024–10000000 token 之间（留空表示跟随模型）。".into(),
+                ));
+            }
+        }
+        if let Some(value) = patch.max_output_tokens {
+            if value == 0 {
+                ai.max_output_tokens = None;
+            } else if (1..=1_000_000).contains(&value) {
+                ai.max_output_tokens = Some(value);
+            } else {
+                return Err(FrameError::Validation(
+                    "大模型最大输出 token 应在 1–1000000 之间（留空表示不指定）。".into(),
+                ));
+            }
+        }
+        if let (Some(context), Some(output)) = (ai.context_tokens, ai.max_output_tokens) {
+            if output >= context {
+                return Err(FrameError::Validation(
+                    "最大输出 token 必须小于上下文窗口，否则没有给输入留出空间。".into(),
+                ));
+            }
         }
         if let Some(value) = &patch.extra_instructions {
             ai.extra_instructions = value.trim().to_string();
@@ -221,6 +257,15 @@ impl StudioService {
         }
         if let Some(value) = patch.min_scene_secs {
             tts.min_scene_secs = value;
+        }
+        if let Some(value) = patch.partner_voice.as_deref() {
+            let value = value.trim().to_string();
+            if value.chars().count() > 120 || value.chars().any(char::is_control) {
+                return Err(FrameError::Validation(
+                    "提问角色音色应为不超过 120 个字符的音色名称。".into(),
+                ));
+            }
+            tts.partner_voice = if value.is_empty() { None } else { Some(value) };
         }
         if let Some(cli) = &patch.cli {
             apply_cli_patch(&mut tts.cli, cli)?;
@@ -344,6 +389,8 @@ impl StudioService {
             timeout_secs: request.timeout_secs,
             temperature: request.temperature,
             reasoning_effort: request.reasoning_effort.clone(),
+            context_tokens: None,
+            max_output_tokens: None,
             send_temperature: request.send_temperature,
             extra_instructions: None,
             cli: None,
@@ -371,6 +418,36 @@ impl StudioService {
             Self::apply_ai_patch(&mut candidate.ai, ai)?;
         }
         if let Some(tts) = &patch.tts {
+            // Switching from a local voice mode back to channel mode restores
+            // the primary speech channel's model/voice instead of asking for
+            // legacy per-field input.
+            if let Some(provider) = tts.provider {
+                let to_channel = matches!(
+                    provider,
+                    TtsProviderKind::OpenAi | TtsProviderKind::Volc
+                ) && !matches!(
+                    candidate.tts.provider,
+                    TtsProviderKind::OpenAi | TtsProviderKind::Volc
+                );
+                if to_channel {
+                    if let Some(restored) = candidate
+                        .channels
+                        .items
+                        .iter()
+                        .find(|channel| {
+                            channel.enabled
+                                && channel
+                                    .speech
+                                    .as_ref()
+                                    .is_some_and(|speech| speech.enabled)
+                        })
+                        .and_then(|channel| channel.tts_config(&candidate.tts))
+                        .filter(|restored| restored.provider == provider)
+                    {
+                        candidate.tts = restored;
+                    }
+                }
+            }
             Self::apply_tts_patch(&mut candidate.tts, tts)?;
             if candidate.tts.provider == TtsProviderKind::Jianying {
                 if let Some(voice) = candidate.tts.voice.as_deref() {
@@ -437,6 +514,13 @@ impl StudioService {
                 candidate.research.rss_url = url.trim().to_string();
             }
         }
+        if patch.ai.is_some() {
+            candidate.sync_legacy_ai_into_channels();
+        }
+        if patch.tts.is_some() {
+            candidate.sync_legacy_tts_into_channels();
+        }
+        crate::studio::channels::validate_channels(&candidate.channels)?;
         validate_config(&candidate)?;
         let disk = AppConfig::load(&self.config_path).map_err(|_| {
             FrameError::Conflict("配置文件已损坏或不可读，请检查并重新启动工作台。".into())
@@ -609,7 +693,7 @@ impl StudioService {
             .read()
             .unwrap_or_else(|err| err.into_inner())
             .clone();
-        let tts = cfg.tts;
+        let tts = cfg.tts.clone();
         if tts.provider == TtsProviderKind::Jianying {
             return Err(FrameError::Capability(
                 "剪映配音需要剪映客户端的会话与明确写入授权，请使用剪映配音试听入口。".into(),
@@ -620,7 +704,20 @@ impl StudioService {
                 "静音测试不会产生人声，请切换配音提供方后试听。".into(),
             ));
         }
-        let (ready, message) = current_tts_readiness(&tts, true);
+        let candidates = cfg.tts_candidates();
+        if candidates.is_empty() {
+            return Err(FrameError::Capability(
+                "没有可用的配音渠道。请在「设置 → 模型渠道」启用一个语音合成能力，或改用系统语音。"
+                    .into(),
+            ));
+        }
+        let (ready, message) = if matches!(tts.provider, TtsProviderKind::OpenAi | TtsProviderKind::Volc)
+            && cfg.channels.items.iter().any(|channel| channel.speech.is_some())
+        {
+            tts_candidates_readiness(&cfg, &[])
+        } else {
+            current_tts_readiness(&tts, true)
+        };
         if !ready {
             return Err(FrameError::Capability(message));
         }
@@ -632,14 +729,14 @@ impl StudioService {
         fs::create_dir_all(&tmp)?;
         let work = tempfile::tempdir_in(&tmp)?;
         let raw = work.path().join("speech.wav");
-        TtsService::new(&tts)?
+        TtsService::from_candidates(&candidates)?
             .synthesize_to_file(text, &raw)
             .await
             .map_err(|_| {
                 FrameError::External(
                     match tts.provider {
-                        TtsProviderKind::OpenAi => {
-                            "在线语音合成失败，请检查地址、密钥权限、额度、模型与音色。"
+                        TtsProviderKind::OpenAi | TtsProviderKind::Volc => {
+                            "语音合成失败：所有可用渠道均未成功，请检查地址、密钥权限、额度、模型与音色。"
                         }
                         TtsProviderKind::Cli => "本地配音命令失败，请在终端检查命令与输出文件。",
                         _ => "系统语音合成失败，请检查 Windows 语音包，或改用默认音色。",
@@ -1151,6 +1248,74 @@ fn ai_readiness(ai: &AiConfig) -> (bool, String) {
             "当前为离线提纲和规则预审，并非语言模型。可选择 OpenAI 兼容接口或本地 Agent。".into(),
         ),
     }
+}
+
+/// Readiness of the AI writing mode. When channel models are active, any
+/// ready channel makes the mode usable; detail lists the call order.
+fn ai_candidates_readiness(cfg: &AppConfig) -> (bool, String) {
+    if cfg.ai.provider != AiProviderKind::OpenAi
+        || !cfg.channels.items.iter().any(|channel| channel.llm.is_some())
+    {
+        return ai_readiness(&cfg.ai);
+    }
+    let candidates = cfg.ai_candidates();
+    if candidates.is_empty() {
+        return (
+            false,
+            "没有启用的大模型渠道。请在「设置 → 模型渠道」启用至少一个渠道，或把脚本写作改回离线提纲。"
+                .into(),
+        );
+    }
+    let mut ready_names = Vec::new();
+    let mut problems = Vec::new();
+    for candidate in &candidates {
+        let (ready, detail) = ai_readiness(&candidate.config);
+        if ready {
+            ready_names.push(format!("{}（{}）", candidate.channel_name, candidate.config.model));
+        } else {
+            problems.push(format!("{}：{}", candidate.channel_name, detail));
+        }
+    }
+    if !ready_names.is_empty() {
+        let order = if candidates.len() > 1 && cfg.channels.fallback {
+            "；额度不足/限流等情况下按顺序自动降级"
+        } else {
+            ""
+        };
+        return (
+            true,
+            format!("可用大模型渠道：{}{order}。", ready_names.join(" → ")),
+        );
+    }
+    (false, problems.join("；"))
+}
+
+fn tts_candidates_readiness(cfg: &AppConfig, voices: &[String]) -> (bool, String) {
+    let candidates = cfg.tts_candidates();
+    if candidates.is_empty() {
+        return (
+            false,
+            "没有启用的语音合成渠道。请在「设置 → 模型渠道」启用语音合成能力，或改用系统语音。"
+                .into(),
+        );
+    }
+    let mut ready_names = Vec::new();
+    let mut problems = Vec::new();
+    for candidate in &candidates {
+        let (ready, detail) = tts_readiness(&candidate.config, voices);
+        if ready {
+            ready_names.push(candidate.channel_name.clone());
+        } else {
+            problems.push(format!("{}：{}", candidate.channel_name, detail));
+        }
+    }
+    if !ready_names.is_empty() {
+        return (
+            true,
+            format!("可用配音渠道：{}。", ready_names.join(" → ")),
+        );
+    }
+    (false, problems.join("；"))
 }
 
 fn current_tts_readiness(tts: &TtsConfig, refresh: bool) -> (bool, String) {

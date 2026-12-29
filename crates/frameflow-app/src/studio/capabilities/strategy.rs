@@ -90,7 +90,12 @@ fn message_text(message: &Value) -> String {
 pub(super) async fn run_strategy(service: &StudioService, request: &StrategyRunRequest) -> StrategyRunResult {
     let started = Instant::now();
     let cfg = service.cfg();
-    let ai_model = if cfg.ai.model.trim().is_empty() { "未设置".into() } else { cfg.ai.model.clone() };
+    let ai_candidates = cfg.ai_candidates();
+    let ai_model = ai_candidates
+        .first()
+        .map(|candidate| candidate.config.model.clone())
+        .filter(|model| !model.trim().is_empty())
+        .unwrap_or_else(|| "未设置".into());
     let goal = request.goal.trim();
     if goal.is_empty() {
         return base_failure("invalid_goal", "请先写清楚这次要让 AI 完成的创作目标，再开始策略生成。".into(), vec![], ai_model, started);
@@ -109,16 +114,24 @@ pub(super) async fn run_strategy(service: &StudioService, request: &StrategyRunR
     }
     let mut tools = Vec::new();
     let mut tool_labels = Vec::new();
-    let image = &cfg.capabilities.image;
-    let video = &cfg.capabilities.video;
-    if model_ready(image.enabled, &image.base_url, &image.model, &image.api_key_env) {
+    let image = cfg
+        .image_candidates()
+        .into_iter()
+        .map(|candidate| candidate.config)
+        .find(|image| model_ready(image.enabled, &image.base_url, &image.model, &image.api_key_env));
+    let video = cfg
+        .video_candidates()
+        .into_iter()
+        .map(|candidate| candidate.config)
+        .find(|video| model_ready(video.enabled, &video.base_url, &video.model, &video.api_key_env));
+    if let Some(image) = &image {
         tools.push(image_tool_definition(image));
         tool_labels.push(format!(
             "generate_image — 生图：{}，模型 {}，默认尺寸 {}",
             providers::image_protocol_label(image.protocol), image.model.trim(), image.size
         ));
     }
-    if model_ready(video.enabled, &video.base_url, &video.model, &video.api_key_env) {
+    if let Some(video) = &video {
         tools.push(video_tool_definition(video));
         tool_labels.push(format!(
             "generate_video — 生视频：{}，模型 {}，默认 {} 秒，{}",
@@ -128,14 +141,14 @@ pub(super) async fn run_strategy(service: &StudioService, request: &StrategyRunR
     if tools.is_empty() {
         return base_failure(
             "no_tools",
-            "还没有对 AI 可用的生图/生视频工具。请先在「能力接入」里启用至少一个模型，并设置对应的 API 密钥环境变量后重启小芽。".into(),
+            "还没有对 AI 可用的生图/生视频工具。请先在「设置 → 模型渠道」启用并配置至少一个生图或生视频能力。".into(),
             vec![],
             ai_model,
             started,
         );
     }
     let max_calls = request.max_tool_calls.unwrap_or(3).clamp(1, 8);
-    let script = match ScriptService::new(&cfg.ai) {
+    let script = match ScriptService::from_candidates(&ai_candidates) {
         Ok(service) => service,
         Err(err) => return base_failure("ai_unavailable", format!("无法初始化 AI：{err}"), vec![], ai_model, started),
     };

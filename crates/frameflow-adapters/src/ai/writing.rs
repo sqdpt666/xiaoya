@@ -203,6 +203,7 @@ fn scene(headline: &str, narration: String, kind: &str, points: Vec<String>) -> 
         b_roll_query: None,
         image_prompt: None,
         source_refs: Vec::new(),
+        directing: None,
     }
 }
 
@@ -458,6 +459,7 @@ pub(super) fn builtin_script(request: &ScriptRequest, policy: &PolicyConfig) -> 
         s.id = format!("S{:02}", i + 1);
     }
     Script {
+    chapters: Vec::new(),
         title: subject
             .chars()
             .take(policy.max_title_chars.max(1))

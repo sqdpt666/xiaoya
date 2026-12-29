@@ -71,6 +71,16 @@
     ["hot_search", "抖音热榜", "fetch_hot_search_list"],
   ];
   const HELP_TOPICS = {
+    agents: {
+      eyebrow: "AGENT TEAM / 智能体编排",
+      title: "怎样用 Agent Team 推进项目？",
+      lead: "主 Agent 按团队方案把任务分派给子 Agent；任务、依赖和交接都是声明式数据，状态始终来自真实产物。",
+      groups: [
+        { title: "主子 Agent", items: ["每个团队有且只有 1 个主 Agent（leader）负责编排，子 Agent 通过「汇报对象」组成层级。", "在「团队方案」里可以复制内置方案并调整 Agent 名称、职责、指令与汇报关系，再应用到项目。"] },
+        { title: "任务与依赖", items: ["每个任务绑定一个真实动作（写脚本、匹配配图、配音、渲染与质检、AI 预审）和负责 Agent，按依赖拓扑执行。", "自动执行 / 执行前确认 / 人工关口三种方式：人工审核与发布固定为人工关口，Agent 不会代你通过或发布。"] },
+        { title: "运行与停下", items: ["「自动运行到关口」会连续执行自动任务，遇到确认步骤、人工审核、发布或任何失败都会立刻停下。", "失败不会自动重试，也不会重复计费；确认原因后可点「重试」再执行一次。每次运行保留步骤快照与事件日志。"] },
+      ],
+    },
     mandates: {
       eyebrow: "AI 委托", title: "怎样把目标变成每日计划？",
       lead: "先选账号和指标，写下受众与内容方向。目标数字以“目标增量”栏为准。",
@@ -82,30 +92,31 @@
     },
     "quick-start": {
       eyebrow: "HELP / 使用帮助",
-      title: "四步，把想法送到发布",
+      title: "五步，把想法送到发布",
       lead: "需要解释时，点各个位置旁的「?」。页面只展示当下要做的决定。",
       groups: [
-        { title: "主流程", items: ["创建项目：定主题，选择归属抖音号（可多选）。", "制作：本机完成脚本、配音、画面、质检、打包，并自动生成 AI 预审。", "审核：AI 列出提醒，由你阅读后人工通过或退回。", "发布：按归属账号生成预审，逐条确认后才可能提交。"] },
+        { title: "主流程", items: ["信息采集与选题：定主题和归属抖音号（可多选），资料库与知识库可继续补充。", "制作：本机完成 3.1 台本制作 → 3.2 配音 → 3.3 分镜 → 3.4 制作 → 3.5 检查 → 3.6 成片，并自动生成 AI 预审。", "审核：4.1 AI 预审列出提醒，4.2 由你阅读后人工通过或退回。", "发布：5.1 生成发布预览，5.2 按账号逐条确认后才可能提交。"] },
         { title: "想马上开始", items: ["点「新建项目」做自己的视频。", "或点「一键体验示例成片」，完成后停在人工审核前，不会自动发布。"] },
         { title: "两个安心规则", items: ["任何内容变化都会让旧审核与旧发布预审失效。", "AI 或 Agent 不能替你人工通过，默认工作台/MCP 也不能真实发布。"] },
       ],
     },
     "flow": {
-      eyebrow: "GUIDE / 四阶段",
-      title: "为什么是这四步？",
-      lead: "每一步只有一个目标，完成后再进入下一步。",
+      eyebrow: "GUIDE / 五步流程",
+      title: "五步流程与小步骤",
+      lead: "五个大步骤的顺序对所有内容类型固定；每个大步骤还能拆成可核对的小步骤。",
       groups: [
-        { title: "创建 → 制作", items: ["创建只定义项目和归属抖音号，不调用 AI。", "制作按需生成脚本并产出成片、QA 与交付包，同时自动生成 AI 预审。"] },
-        { title: "审核 → 发布", items: ["AI 预审给出提醒，人工给出通过或退回的最终决定。", "通过后按账号生成发布预审；提交前再逐条确认。"] },
+        { title: "1 信息采集 → 2 选题", items: ["信息采集统计参考来源、可用素材与适用知识，可在资料库/知识库继续补充。", "选题确认主题与内容方向；立项本身不调用 AI。"] },
+        { title: "3 制作（3.1–3.6）", items: ["3.1 台本制作 → 3.2 配音 → 3.3 分镜 → 3.4 制作 → 3.5 检查 → 3.6 成片。", "每步都由真实产物推导：脚本、配音时间轴、渲染成片、QA 报告与交付包。"] },
+        { title: "4 审核 → 5 发布", items: ["审核：4.1 AI 预审给出提醒，4.2 人工给出通过或退回的最终决定。", "发布：5.1 发布预览冻结方案，5.2 逐账号确认提交；结果未知不会自动重试。"] },
       ],
       tip: "重做、改脚本或换归属账号后，旧审核和旧发布预审都会失效。",
     },
     "produce": {
       eyebrow: "GUIDE / 制作",
       title: "「制作」会做什么？",
-      lead: "点一次，本机完成全部制作工序；不会上传或发布。",
+      lead: "点一次，本机完成 3.1–3.6 全部制作工序；不会上传或发布。",
       groups: [
-        { title: "一次完成", items: ["没有脚本时先生成脚本；已有脚本会直接使用。", "配音 → 按真实语音长度生成时间轴 → 自绘画面与封面 → QA → 交付包。", "QA 通过后自动生成 AI 预审，然后进入「审核（AI+人工）」。"] },
+        { title: "一次完成", items: ["3.1 台本制作：没有脚本时先生成脚本；已有脚本会直接使用。", "3.2 配音 → 3.3 分镜（按真实语音长度生成时间轴）→ 3.4 制作（自绘画面与封面）→ 3.5 检查 → 3.6 成片（交付包）。", "3.5 检查通过后自动生成 4.1 AI 预审，然后进入「审核（AI+人工）」。"] },
         { title: "需要知道", items: ["首次渲染通常要几十秒到几分钟，请保持页面打开。", "如果 AI 预审失败，成片和交付包会保留，可以单独重试 AI 预审。"] },
       ],
     },
@@ -281,9 +292,9 @@
     other: ["其他", "other"],
   };
   const VIEW_META = {
+    agents: ["AGENT TEAM", "智能体编排"],
     mandates: ["MANDATES", "AI 委托"],
-    settings: ["SETTINGS", "模型与配音"],
-    capabilities: ["CAPABILITIES", "能力接入"],
+    settings: ["SETTINGS", "设置"],
     overview: ["OVERVIEW", "首页"],
     projects: ["PROJECTS", "项目"],
     project: ["PROJECT / FLOW", "项目工作台"],
@@ -434,6 +445,66 @@
     }).join("");
   }
 
+  // 统一五步流程与小步骤（数据来自 /api/projects/<id> 的 workflow 字段）。
+  // 大步骤沿用固定 5 步；视频「制作」下固定展示 3.1 台本制作 … 3.6 成片。
+  const WORKFLOW_STATE_LABEL = { done: "已完成", current: "当前阶段", todo: "待开始", blocked: "需先处理" };
+  function workflowStateOf(value) {
+    return ["done", "current", "todo", "blocked"].includes(value) ? value : "todo";
+  }
+
+  function workflowSubstepHtml(substep) {
+    const state = workflowStateOf(substep?.state);
+    const glyph = state === "done" ? icon("check") : state === "blocked" ? icon("alert-triangle") : esc(substep?.code || "");
+    return `<li class="wf-substep wf-substep--${esc(state)}">
+      <span class="wf-substep-node">${glyph}</span>
+      <span class="wf-substep-copy">
+        <span class="wf-substep-title"><strong>${esc(substep?.code || "")} ${esc(substep?.label || "")}</strong><em>${esc(substep?.state_label || WORKFLOW_STATE_LABEL[state] || state)}</em></span>
+        <span class="wf-substep-summary">${esc(substep?.summary || "")}</span>
+      </span>
+    </li>`;
+  }
+
+  function workflowStagesHtml(workflow, currentLabel = "") {
+    const stages = Array.isArray(workflow?.stages) ? workflow.stages : [];
+    if (!stages.length) return "";
+    const activeFound = stages.findIndex((stage) => ["current", "blocked"].includes(workflowStateOf(stage?.state)));
+    const activeIndex = activeFound >= 0 ? activeFound : stages.length - 1;
+    const steps = stages.map((stage, index) => {
+      const state = workflowStateOf(stage?.state);
+      const substeps = Array.isArray(stage?.substeps) ? stage.substeps : [];
+      const doneCount = substeps.filter((substep) => substep?.state === "done").length;
+      const glyph = state === "done" ? icon("check") : state === "blocked" ? icon("alert-triangle") : String(index + 1);
+      const substepHint = substeps.length ? ` · 小步骤 ${doneCount}/${substeps.length}` : "";
+      const stateText = `${stage?.state_label || WORKFLOW_STATE_LABEL[state] || state}${substepHint}`;
+      return `<li class="wf-step wf-step--${esc(state)}" title="${esc(`${stage?.label || ""}：${stateText}`)}"${state === "current" ? ' aria-current="step"' : ""}>
+        <span class="wf-step-node">${glyph}</span>
+        <span class="wf-step-label">${index + 1}. ${esc(stage?.short_label || stage?.label || "")}</span>
+        <span class="wf-step-state">${esc(stateText)}</span>
+      </li>`;
+    }).join("");
+    const details = stages.map((stage, index) => {
+      const state = workflowStateOf(stage?.state);
+      const substeps = Array.isArray(stage?.substeps) ? stage.substeps : [];
+      const doneCount = substeps.filter((substep) => substep?.state === "done").length;
+      const stateText = `${stage?.state_label || WORKFLOW_STATE_LABEL[state] || state}${substeps.length ? ` · ${doneCount}/${substeps.length} 小步` : ""}`;
+      return `<details class="wf-stage-detail wf-stage-detail--${esc(state)}"${index === activeIndex ? " open" : ""}>
+        <summary>
+          <span class="wf-detail-index">${index + 1}</span>
+          <strong>${esc(stage?.label || "")}</strong>
+          <span class="wf-detail-state">${esc(stateText)}</span>
+          ${icon("chevron-down")}
+        </summary>
+        <p class="wf-detail-summary">${esc(stage?.summary || "")}</p>
+        ${substeps.length ? `<ol class="wf-substeps">${substeps.map(workflowSubstepHtml).join("")}</ol>` : ""}
+      </details>`;
+    }).join("");
+    return `<div class="stage-block stage-block--flow workflow-flow">
+      <div class="overline">五步流程 <span class="stage-current-label">${esc(currentLabel || workflow?.project?.status || "")}</span></div>
+      <ol class="wf-steps" aria-label="五步流程">${steps}</ol>
+      <div class="wf-stage-details">${details}</div>
+    </div>`;
+  }
+
   const WORK_LABEL = {
     generate: "正在重新生成脚本",
     produce: "正在制作成片",
@@ -572,6 +643,20 @@
         since: m.activity.since,
         href: projectId ? `#/projects/${encodeURIComponent(projectId)}` : "#/mandates",
       });
+    }
+    if (typeof AGENTS_STATE !== "undefined") {
+      for (const project of AGENTS_STATE.overview?.projects || []) {
+        const activity = project.activity;
+        if (!activity?.running) continue;
+        items.push({
+          source: "team",
+          projectId: project.id,
+          title: project.title || "项目",
+          label: activity.label || "智能体正在处理",
+          since: activity.since,
+          href: `#/agents/projects/${encodeURIComponent(project.id)}`,
+        });
+      }
     }
     return items;
   }
@@ -892,10 +977,18 @@
       try { return decodeURIComponent(part); } catch (_) { return part; }
     });
     if (parts[0] === "projects" && parts[1]) return { view: "project", id: parts[1] };
+    if (parts[0] === "agents") {
+      if (parts[1] === "teams") return { view: "agents", tab: "teams", id: parts[2] || null };
+      if (parts[1] === "projects" && parts[2]) return { view: "agents", tab: "board", id: parts[2] };
+      return { view: "agents", tab: "board", id: null };
+    }
     if (parts[0] === "image-text") return { view: "image-text", id: parts[1] || null };
     if (parts[0] === "tikhub") return { view: "douyin-data", tab: "external" };
     if (parts[0] === "interest-cards") return parts[1] ? { view: "interest-cards", id: parts[1] } : { view: "interest-cards" };
-    if (["projects", "accounts", "douyin-data", "interest-cards", "knowledge", "assets", "publications", "mandates", "settings", "capabilities"].includes(parts[0])) return { view: parts[0] };
+    // 旧的「能力接入」入口收敛到设置页的「生成与工具」。
+    if (parts[0] === "capabilities") return { view: "settings", tab: "generation" };
+    if (parts[0] === "settings") return { view: "settings", tab: parts[1] || null };
+    if (["projects", "accounts", "douyin-data", "interest-cards", "knowledge", "assets", "publications", "mandates"].includes(parts[0])) return { view: parts[0] };
     if (parts[0] === "trash") return { view: "trash" };
     return { view: "overview" };
   }
@@ -979,6 +1072,8 @@
         await loadDetail(route.id, { silent: true, keepPreflight: true });
       } else if (route.view === "interest-cards") {
         await loadInterestCardsPage();
+      } else if (route.view === "agents") {
+        await agentsRoute(route);
       } else {
         render();
       }
@@ -997,6 +1092,9 @@
     const route = parseRoute();
     const previous = STATE.route;
     STATE.route = route;
+    if (route.view === "settings" && route.tab && typeof settingsTabs !== "undefined" && settingsTabs.some((item) => item.id === route.tab)) {
+      settingsUI.tab = route.tab;
+    }
     if (route.view === "image-text" && route.id) {
       try { STATE.imageTextProject = await api(`/api/content/projects/image_text/${encodeURIComponent(route.id)}`); }
       catch (error) { STATE.imageTextProject = null; toast(error.message || String(error), "error"); }
@@ -1009,6 +1107,12 @@
     if (route.view === "interest-cards") {
       await loadInterestCardsPage();
       if (STATE.route !== route) return;
+    }
+    if (route.view === "agents") {
+      STATE.detail = null;
+      STATE.detailError = null;
+      await agentsRoute(route);
+      return;
     }
     if (route.view === "projects") {
       // 统一项目列表可能在别的内容工作区被改变（拉取 / 校验 / 提交），每次进入都刷新。
@@ -1087,6 +1191,11 @@
     const countPublications = $("#nav-count-publications");
     const contentTotal = STATE.contentList?.projects?.length ?? STATE.projects.length;
     if (countProjects) countProjects.textContent = contentTotal ? String(contentTotal) : "";
+    const countAgents = $("#nav-count-agents");
+    if (countAgents) {
+      const running = typeof AGENTS_STATE !== "undefined" ? Number(AGENTS_STATE.overview?.stats?.running || 0) : 0;
+      countAgents.textContent = running > 0 ? String(running) : "";
+    }
     if (countAccounts) countAccounts.textContent = (summary.accounts || []).length ? String(summary.accounts.length) : "";
     if (countAssets) countAssets.textContent = String(STATE.assets.length + STATE.knowledge.length || "");
     if (countKnowledge) countKnowledge.textContent = STATE.knowledge.length ? String(STATE.knowledge.length) : "";
@@ -1201,12 +1310,12 @@
       case "accounts": root.innerHTML = renderAccounts(); break;
       case "douyin-data": root.innerHTML = renderDouyinData(); break;
       case "interest-cards": root.innerHTML = renderInterestCards(); break;
+      case "agents": root.innerHTML = renderAgents(); break;
       case "image-text": root.innerHTML = renderImageText(); break;
       case "knowledge": root.innerHTML = libraryTabs("knowledge") + renderKnowledge(); break;
       case "assets": root.innerHTML = libraryTabs("assets") + renderAssets(); break;
       case "mandates": root.innerHTML = renderMandates(); break;
       case "settings": root.innerHTML = renderSettings(); break;
-      case "capabilities": root.innerHTML = renderCapabilities(); break;
       case "publications": root.innerHTML = renderPublications(); break;
       default: root.innerHTML = renderOverview();
     }
@@ -1261,7 +1370,7 @@
         ${note}
         <div class="hero-actions"><a class="btn btn-primary" href="${href}">${esc(action)}${icon("arrow-right")}</a><button class="btn btn-hero-ghost" type="button" data-action="new-project">${icon("plus")}新建视频</button></div></div>
         <div class="resume-side"><a href="#/mandates">${icon("aperture")}<span>AI 委托<small>${esc(mandateSideSummary())}</small></span>${icon("arrow-right")}</a>
-        <a href="#/settings">${icon("audio")}<span>模型与配音<small>${esc(providerSummary())}</small></span>${icon("arrow-right")}</a></div></section>`;
+    <a href="#/settings/channels">${icon("plug")}<span>模型渠道<small>${esc(providerSummary())}</small></span>${icon("arrow-right")}</a></div></section>`;
     }
     const bars = Array.from({ length: 28 }, () => '<span class="hc-bar"></span>').join("");
     return `<section class="hero" aria-labelledby="hero-title">
@@ -1411,13 +1520,13 @@
     const noProjects = !STATE.projects.length;
     const rows = [];
     if (!engineOk) {
-      rows.push({ label: "媒体引擎", state: "未就绪", detail: `${engine?.detail || "未检测到 FFmpeg / FFprobe。"} 可以一键下载并校验到当前工作区（约 170–180 MB），也可以自行安装后在「设置 → 引擎与字体」指定路径。`, href: "#/settings", cta: "手动指定路径", install: true });
+    rows.push({ label: "媒体引擎", state: "未就绪", detail: `${engine?.detail || "未检测到 FFmpeg / FFprobe。"} 可以一键下载并校验到当前工作区（约 170–180 MB），也可以自行安装后在「设置 → 视频工具与字体」指定路径。`, href: "#/settings/engine", cta: "手动指定路径", install: true });
     }
     if (noProjects && providers.ai === "builtin") {
-      rows.push({ label: "脚本模型", state: "离线提纲", detail: "当前是内置离线提纲：只给结构，不会针对题目写正文。想直接生成完整脚本，请在设置里选择「AI 写脚本（OpenAI 兼容）」或本机 CLI。", href: "#/settings", cta: "配置脚本模型" });
+    rows.push({ label: "脚本模型", state: "离线提纲", detail: "当前是内置离线提纲：只给结构，不会针对题目写正文。想直接生成完整脚本，请在设置里添加模型渠道或改用本机 CLI。", href: "#/settings/channels", cta: "配置模型渠道" });
     }
     if (noProjects && providers.tts === "system") {
-      rows.push({ label: "配音", state: "系统离线语音", detail: "当前用 Windows 系统语音，适合离线试跑；发布前建议在设置里试听，视效果改用在线配音。", href: "#/settings", cta: "查看配音设置" });
+    rows.push({ label: "配音", state: "系统离线语音", detail: "当前用 Windows 系统语音，适合离线试跑；发布前建议在设置里试听，视效果改用在线配音。", href: "#/settings/tts", cta: "查看配音设置" });
     }
     if (!rows.length) return "";
     return `<section class="panel first-run" aria-label="开始前检查">
@@ -1684,7 +1793,7 @@
       </div>
       <p class="rework-foot">${aiReady
         ? `${icon("aperture")}<span>会调用「${esc(provider)}」参考上一版脚本改写，再重新配音与制作，可能产生模型和配音费用；完成后停下等你重新审核，不会自动发布。</span>`
-        : `${icon("info")}<span>当前写作使用「${esc(provider)}」，它不会理解退回意见，所以这里不提供自动改写。要自动改写，请到 <a class="text-link" href="#/settings">模型与配音</a> 选择在线模型或本机 Agent；也可以直接手动编辑脚本。</span>`}</p>
+        : `${icon("info")}<span>当前写作使用「${esc(provider)}」，它不会理解退回意见，所以这里不提供自动改写。要自动改写，请到 <a class="text-link" href="#/settings/channels">模型渠道</a> 启用大模型并切换脚本写作方式，或改用本机 Agent；也可以直接手动编辑脚本。</span>`}</p>
     </section>`;
   }
 
@@ -2211,6 +2320,8 @@
         : "");
     const voiceHtml = !operation && !busy ? productionVoicePanel(project) : "";
     const dangerTone = rejected || attention?.tone === "danger";
+    const workflowHtml = workflowStagesHtml(STATE.detail?.workflow, flow);
+    const legacyFlowHtml = `<div class="stage-block stage-block--flow"><div class="overline">四阶段流程 <span class="stage-current-label">${esc(flow)}</span></div><div class="stage-track stage-track--four" aria-label="四阶段流程">${flowTrack(project, publications)}</div></div>`;
     return `<div class="detail-page">
       <div class="detail-topline"><a class="back-link" href="#/projects">${icon("arrow-left")}全部项目</a><span class="detail-updated">${icon("clock")}${esc(fmtDate(project.updated_at))}<span class="meta-dot">·</span><span class="code-chip">${esc(project.id)}</span></span></div>
       <div class="detail-workspace">
@@ -2246,7 +2357,7 @@
             <button class="supply-chip" type="button" data-action="filter-assets-for-project" data-id="${esc(project.id)}">${icon("assets")}<span>本项目可用素材</span><strong>${assetsAvailableForProject(project).length}</strong>${icon("arrow-right")}</button>
             <button class="supply-chip" type="button" data-action="knowledge-for-project" data-id="${esc(project.id)}">${icon("document")}<span>适用知识卡片</span><strong>${knowledgeAvailableForProject(project).length}</strong>${icon("arrow-right")}</button>
           </div>
-          <div class="stage-block stage-block--flow"><div class="overline">四阶段流程 <span class="stage-current-label">${esc(flow)}</span></div><div class="stage-track stage-track--four" aria-label="四阶段流程">${flowTrack(project, publications)}</div></div>
+          ${workflowHtml || legacyFlowHtml}
           ${quietActions}
           <details class="story-details"><summary>${icon("document")}作品文案与制作参数</summary><div class="story-body"><p>${esc(description)}</p>${tags ? `<div class="tag-row">${tags}</div>` : ""}<div class="story-meta"><span>主题：${esc(project.topic || "未填写")}</span>${project.direction ? `<span>方向：${esc(directionForProject(project))}</span>` : ""}<span>脚本来源：${esc(generation)}</span><span>项目 ID：${esc(project.id)}</span></div></div></details>
           ${sourcesDetailsHtml(script)}

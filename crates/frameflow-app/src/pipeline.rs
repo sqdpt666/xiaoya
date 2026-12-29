@@ -36,6 +36,21 @@ pub struct StageLabel {
     pub short_label: String,
 }
 
+/// 大步骤下的小步骤（例如「3.1 台本制作」「3.2 配音」）。
+///
+/// 小步骤同样由内容策略从真实项目数据推导，不单独持久化；顺序与编号固定，
+/// 便于 UI、API 与 MCP 直接展示进度。
+#[derive(Debug, Clone, Serialize)]
+pub struct ContentSubstepView {
+    pub id: String,
+    /// 展示编号，例如 `3.1`。
+    pub code: String,
+    pub label: String,
+    pub state: StageState,
+    pub state_label: String,
+    pub summary: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct ContentKindInfo {
     pub kind: ContentKind,
@@ -58,6 +73,9 @@ pub struct ContentProjectSummary {
     pub current_stage_label: String,
     /// 五个阶段的状态，按 `PipelineStage::ORDER` 排列；列表页可直接画流程条。
     pub stage_states: Vec<StageState>,
+    /// 当前阶段里正在进行（或需先处理）的小步骤，例如 `3.2 配音`。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_substep: Option<String>,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
@@ -77,6 +95,9 @@ pub struct ContentStageView {
     pub state: StageState,
     pub state_label: String,
     pub summary: String,
+    /// 该大步骤下的小步骤（视频的「制作」拆成台本、配音、分镜、制作、检查、成片）。
+    /// 尚未定义小步骤的内容类型为空数组。
+    pub substeps: Vec<ContentSubstepView>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -183,10 +204,84 @@ fn finalize_stages(
                 state,
                 state_label: state.label().to_string(),
                 summary: summary.clone(),
+                substeps: Vec::new(),
             }
         })
         .collect();
     (stages, current)
+}
+
+/// 小步骤草稿；`state` 只描述小步骤自身是否完成 / 阻塞，未完成用 `Todo`。
+#[derive(Debug, Clone)]
+struct SubstepDraft {
+    id: &'static str,
+    label: &'static str,
+    state: StageState,
+    summary: String,
+}
+
+fn substep(
+    id: &'static str,
+    label: &'static str,
+    state: StageState,
+    summary: impl Into<String>,
+) -> SubstepDraft {
+    SubstepDraft {
+        id,
+        label,
+        state,
+        summary: summary.into(),
+    }
+}
+
+/// 把草稿转成对外的小步骤视图，并按大步骤状态标出当前 / 阻塞小步骤：
+/// - 大步骤为 Current 时，第一个未完成的小步骤标为 Current；
+/// - 大步骤为 Blocked 时，若草稿没有显式阻塞项，则把第一个未完成项标为 Blocked；
+/// - 遇到阻塞项时不再把后面未开始的小步骤标成 Current。
+fn finalize_substeps(
+    stage_index: usize,
+    stage_state: StageState,
+    drafts: Vec<SubstepDraft>,
+) -> Vec<ContentSubstepView> {
+    let mut states: Vec<StageState> = drafts.iter().map(|draft| draft.state).collect();
+    if let Some(index) = states.iter().position(|state| *state != StageState::Done) {
+        match stage_state {
+            StageState::Current if states[index] == StageState::Todo => {
+                states[index] = StageState::Current;
+            }
+            StageState::Blocked if !states.contains(&StageState::Blocked) => {
+                states[index] = StageState::Blocked;
+            }
+            _ => {}
+        }
+    }
+    drafts
+        .into_iter()
+        .zip(states)
+        .enumerate()
+        .map(|(offset, (draft, state))| ContentSubstepView {
+            id: draft.id.to_string(),
+            code: format!("{}.{}", stage_index + 1, offset + 1),
+            label: draft.label.to_string(),
+            state,
+            state_label: state.label().to_string(),
+            summary: draft.summary,
+        })
+        .collect()
+}
+
+/// 当前可行动的小步骤：只看处于 Current / Blocked 的阶段，避免把已完成阶段里
+/// 可选但未收集的小步骤误报成“当前”。
+fn active_substep_label(stages: &[ContentStageView]) -> Option<String> {
+    let stage = stages
+        .iter()
+        .find(|stage| matches!(stage.state, StageState::Current | StageState::Blocked))?;
+    let substep = stage
+        .substeps
+        .iter()
+        .find(|substep| matches!(substep.state, StageState::Current | StageState::Blocked))
+        .or_else(|| stage.substeps.iter().find(|substep| substep.state != StageState::Done))?;
+    Some(format!("{} {}", substep.code, substep.label))
 }
 
 // ===========================================================================
@@ -201,6 +296,7 @@ struct VideoFacts {
     any_sent: bool,
     submitted: bool,
     unknown: bool,
+    preview_count: usize,
     produced: bool,
     ai_current: bool,
     approved: bool,
@@ -249,6 +345,7 @@ fn video_facts(project: &Project, publications: &[Publication]) -> VideoFacts {
         unknown: publications
             .iter()
             .any(|publication| publication.status == PublishStatus::OutcomeUnknown),
+        preview_count: publications.len(),
         produced,
         ai_current,
         approved,
@@ -440,10 +537,318 @@ fn video_stage_drafts(
     vec![research, topic_stage, production, review, publish]
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct VideoResearchCounts {
+    sources: usize,
+    assets: usize,
+    knowledge: usize,
+}
+
+/// 视频五个大步骤下的小步骤。顺序固定：
+/// 1 信息采集（1.1–1.4）→ 2 选题（2.1–2.2）→ 3 制作（3.1 台本制作、3.2 配音、
+/// 3.3 分镜、3.4 制作、3.5 检查、3.6 成片）→ 4 审核（4.1 AI 预审、4.2 人工审核）
+/// → 5 发布（5.1 发布预览、5.2 逐账号提交）。
+fn video_substep_drafts(
+    project: &Project,
+    facts: &VideoFacts,
+    counts: VideoResearchCounts,
+) -> Vec<Vec<SubstepDraft>> {
+    use StageState::{Blocked, Done, Todo};
+    let script = project.script.as_ref();
+    let timeline = project.timeline.as_ref();
+    let qa = project.qa.as_ref();
+    let topic = project.topic.trim();
+    let direction = project.direction.as_deref().map(|value| {
+        frameflow_core::editorial::direction_label(value)
+            .unwrap_or(value)
+            .to_string()
+    });
+
+    let research = vec![
+        substep(
+            "topic_clue",
+            "选题线索",
+            if !topic.is_empty() || script.is_some() { Done } else { Todo },
+            if !topic.is_empty() {
+                format!(
+                    "选题：{topic} · 方向：{}",
+                    direction.as_deref().unwrap_or("未设置")
+                )
+            } else if script.is_some() {
+                "选题见脚本".to_string()
+            } else {
+                "还没有选题线索".to_string()
+            },
+        ),
+        substep(
+            "sources",
+            "参考来源",
+            Done,
+            if counts.sources > 0 {
+                format!("脚本引用来源 {} 条", counts.sources)
+            } else {
+                "暂无参考来源（可在脚本中补充）".to_string()
+            },
+        ),
+        substep(
+            "assets",
+            "可用素材",
+            Done,
+            format!("可用素材 {} 个（可在资料库补充）", counts.assets),
+        ),
+        substep(
+            "knowledge",
+            "适用知识",
+            Done,
+            format!("适用知识 {} 条（可在知识库补充）", counts.knowledge),
+        ),
+    ];
+
+    let topic_steps = vec![
+        substep(
+            "topic",
+            "选题确认",
+            if !topic.is_empty() || script.is_some() { Done } else { Todo },
+            if !topic.is_empty() {
+                format!("选题：{topic}")
+            } else if script.is_some() {
+                "选题见脚本".to_string()
+            } else {
+                "还没有选题".to_string()
+            },
+        ),
+        substep(
+            "direction",
+            "内容方向",
+            Done,
+            match (direction.as_deref(), script.is_some()) {
+                (Some(label), _) => format!("方向：{label}"),
+                (None, true) => "未单独指定方向（按题材自动判断）".to_string(),
+                (None, false) => "未设置方向（可选）".to_string(),
+            },
+        ),
+    ];
+
+    let production = vec![
+        substep(
+            "script",
+            "台本制作",
+            if script.is_some() { Done } else { Todo },
+            match script {
+                Some(script) => format!("台本《{}》· {} 个分镜", script.title, script.scenes.len()),
+                None => "还没有台本，先生成或手写脚本".to_string(),
+            },
+        ),
+        substep(
+            "voice",
+            "配音",
+            if timeline.is_some() || project.artifacts.voice.is_some() {
+                Done
+            } else {
+                Todo
+            },
+            match (timeline, script.is_some()) {
+                (Some(timeline), _) => format!("配音已合成 · {:.1} 秒", timeline.duration_sec),
+                (None, true) => "等待按台本合成配音".to_string(),
+                (None, false) => "等待台本完成".to_string(),
+            },
+        ),
+        substep(
+            "storyboard",
+            "分镜",
+            if timeline.is_some_and(|timeline| !timeline.scenes.is_empty()) {
+                Done
+            } else {
+                Todo
+            },
+            match timeline {
+                Some(timeline) if !timeline.scenes.is_empty() => format!(
+                    "分镜时间轴 {} 幕 · {:.1} 秒",
+                    timeline.scenes.len(),
+                    timeline.duration_sec
+                ),
+                _ => "等待配音后生成分镜时间轴".to_string(),
+            },
+        ),
+        substep(
+            "render",
+            "制作",
+            if project.artifacts.video.is_some() { Done } else { Todo },
+            if project.artifacts.video.is_some() {
+                "成片视频、封面与字幕已渲染".to_string()
+            } else {
+                "等待渲染画面、封面与字幕".to_string()
+            },
+        ),
+        substep(
+            "qa",
+            "检查",
+            match qa {
+                Some(qa) if qa.passed => Done,
+                Some(_) => Blocked,
+                None => Todo,
+            },
+            match qa {
+                Some(qa) if !qa.summary.trim().is_empty() => qa.summary.clone(),
+                Some(qa) if qa.passed => "技术检查通过".to_string(),
+                Some(_) => "技术检查未通过，请查看 QA 报告".to_string(),
+                None => "等待渲染后运行技术检查".to_string(),
+            },
+        ),
+        substep(
+            "package",
+            "成片",
+            if project.artifacts.package.is_some() { Done } else { Todo },
+            if project.artifacts.package.is_some() {
+                "交付包已生成（成片、封面、字幕与发布文案）".to_string()
+            } else if qa.is_some_and(|qa| !qa.passed) {
+                "检查未通过，暂不能生成交付包".to_string()
+            } else {
+                "等待生成交付包".to_string()
+            },
+        ),
+    ];
+
+    let review = vec![
+        substep(
+            "ai_review",
+            "AI 预审",
+            if facts.submitted {
+                Done
+            } else if !facts.produced || !facts.ai_current {
+                Todo
+            } else if facts.high_risk {
+                Blocked
+            } else {
+                Done
+            },
+            if facts.submitted {
+                "已提交；AI 预审结论随发布记录保留".to_string()
+            } else if !facts.produced {
+                "制作完成后运行 AI 预审".to_string()
+            } else if !facts.ai_current {
+                "待运行当前版本的 AI 预审".to_string()
+            } else if facts.high_risk {
+                "AI 预审发现高风险项，需修改后重新制作".to_string()
+            } else {
+                let risk = match project.review.ai.as_ref().map(|ai| ai.risk_level.as_str()) {
+                    Some("low") => "低风险",
+                    Some("medium") => "需关注",
+                    Some("high") => "高风险",
+                    _ => "未分级",
+                };
+                format!("AI 预审已完成（{risk}）")
+            },
+        ),
+        substep(
+            "human_review",
+            "人工审核",
+            if facts.submitted {
+                Done
+            } else if facts.rejected {
+                Blocked
+            } else if facts.approved {
+                Done
+            } else {
+                Todo
+            },
+            if facts.submitted {
+                "已提交；人工审核结论随发布记录保留".to_string()
+            } else if facts.rejected {
+                "人工审核已退回，请按意见修改".to_string()
+            } else if facts.approved {
+                match project
+                    .review
+                    .human
+                    .reviewer
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                {
+                    Some(reviewer) => format!("人工审核已通过（{reviewer}）"),
+                    None => "人工审核已通过，等待发布".to_string(),
+                }
+            } else if facts.produced && facts.ai_current && !facts.high_risk {
+                "AI 预审已完成，等待人工通过或退回".to_string()
+            } else {
+                "通过 AI 预审后进行人工审核".to_string()
+            },
+        ),
+    ];
+
+    let publish = vec![
+        substep(
+            "preview",
+            "发布预览",
+            if facts.preview_count > 0 || facts.submitted { Done } else { Todo },
+            if facts.preview_count > 0 {
+                format!("已冻结 {} 个账号的发布方案（未上传）", facts.preview_count)
+            } else if facts.submitted {
+                "已提交；发布方案已冻结".to_string()
+            } else if facts.approved {
+                "审核已通过；先生成发布预览（不会上传）".to_string()
+            } else {
+                "人工审核通过后生成发布预览".to_string()
+            },
+        ),
+        substep(
+            "submit",
+            "逐账号提交",
+            if facts.submitted {
+                Done
+            } else if facts.unknown {
+                Blocked
+            } else {
+                Todo
+            },
+            if facts.submitted {
+                if facts.target_count > 0 {
+                    format!("已为 {} 个账号提交；是否公开以平台为准", facts.target_count)
+                } else {
+                    "已提交；是否公开以平台为准".to_string()
+                }
+            } else if facts.unknown {
+                "有账号的提交结果未知；请到抖音核对，不会自动重试".to_string()
+            } else if facts.any_sent {
+                format!(
+                    "已提交 {}/{} 个账号；剩余账号待逐条确认",
+                    facts.sent_count, facts.target_count
+                )
+            } else if facts.preview_count > 0 {
+                "待逐账号确认提交".to_string()
+            } else {
+                "先完成发布预览并逐账号确认".to_string()
+            },
+        ),
+    ];
+
+    vec![research, topic_steps, production, review, publish]
+}
+
+/// 推导视频五个阶段及其小步骤；`stages` 与 `PipelineStage::ORDER` 一对一。
+fn video_stages_with_substeps(
+    project: &Project,
+    facts: &VideoFacts,
+    research_summary: String,
+    counts: VideoResearchCounts,
+) -> (Vec<ContentStageView>, PipelineStage) {
+    let drafts = video_stage_drafts(project, facts, research_summary);
+    let (mut stages, current) = finalize_stages(&drafts);
+    let groups = video_substep_drafts(project, facts, counts);
+    for (index, (stage, group)) in stages.iter_mut().zip(groups).enumerate() {
+        stage.substeps = finalize_substeps(index, stage.state, group);
+    }
+    (stages, current)
+}
+
 fn video_summary(project: &Project, publications: &[Publication]) -> ContentProjectSummary {
     let facts = video_facts(project, publications);
-    let drafts = video_stage_drafts(project, &facts, String::new());
-    let (stage_views, current) = finalize_stages(&drafts);
+    let (stage_views, current) = video_stages_with_substeps(
+        project,
+        &facts,
+        String::new(),
+        VideoResearchCounts::default(),
+    );
     ContentProjectSummary {
         kind: ContentKind::Video,
         kind_label: ContentKind::Video.label().to_string(),
@@ -453,6 +858,7 @@ fn video_summary(project: &Project, publications: &[Publication]) -> ContentProj
         current_stage: current,
         current_stage_label: current.label().to_string(),
         stage_states: stage_views.iter().map(|stage| stage.state).collect(),
+        current_substep: active_substep_label(&stage_views),
         status: video_status(project, &facts),
         created_at: Some(project.created_at.clone()),
         updated_at: project.updated_at.clone(),
@@ -574,8 +980,17 @@ impl ProjectStrategy for VideoStrategy {
         let research_summary = format!(
             "已立项 · 参考来源 {sources} 条 · 可用素材 {assets} 个 · 适用知识 {knowledge} 条（可在资料库继续补充）"
         );
-        let drafts = video_stage_drafts(&project, &facts, research_summary);
-        let (stages, _) = finalize_stages(&drafts);
+        let counts = VideoResearchCounts {
+            sources,
+            assets,
+            knowledge,
+        };
+        let (stages, _) = video_stages_with_substeps(
+            &project,
+            &facts,
+            research_summary,
+            counts,
+        );
         let actions = video_actions(&project, &facts);
         Ok(ContentWorkflow {
             project: video_summary(&project, &publications),
@@ -893,6 +1308,7 @@ fn interest_summary(service: &StudioService, entry: &InterestCardLocal) -> Conte
         current_stage: current,
         current_stage_label: current.label().to_string(),
         stage_states: stage_views.iter().map(|stage| stage.state).collect(),
+        current_substep: None,
         status: interest_card_status(&facts),
         created_at: Some(entry.pulled_at.clone()),
         updated_at: entry
@@ -1095,14 +1511,14 @@ impl ProjectStrategy for ImageTextStrategy {
             if path.extension().and_then(|s| s.to_str()) != Some("json") { continue; }
             let p: ImageTextProject = serde_json::from_slice(&fs::read(path)?)?;
             let stage = if p.exported { PipelineStage::Publish } else if p.reviewed { PipelineStage::Publish } else { PipelineStage::Production };
-            out.push(ContentProjectSummary { kind: ContentKind::ImageText, kind_label: "图文".into(), id:p.id.clone(), title:p.title.clone(), topic:Some(p.title), current_stage:stage, current_stage_label:stage.label().into(), stage_states: vec![StageState::Done,StageState::Done,if p.exported {StageState::Done}else{StageState::Current},if p.reviewed {StageState::Done}else{StageState::Todo},if p.exported {StageState::Done}else{StageState::Todo}], status:if p.exported {"已导出".into()} else if p.reviewed {"审核通过".into()} else {"待审核".into()}, created_at:Some(p.created_at), updated_at:p.updated_at, account_ids:vec![], url:None, workbench:format!("#/content/image_text/{}",p.id)});
+            out.push(ContentProjectSummary { kind: ContentKind::ImageText, kind_label: "图文".into(), id:p.id.clone(), title:p.title.clone(), topic:Some(p.title), current_stage:stage, current_stage_label:stage.label().into(), stage_states: vec![StageState::Done,StageState::Done,if p.exported {StageState::Done}else{StageState::Current},if p.reviewed {StageState::Done}else{StageState::Todo},if p.exported {StageState::Done}else{StageState::Todo}], current_substep: None, status:if p.exported {"已导出".into()} else if p.reviewed {"审核通过".into()} else {"待审核".into()}, created_at:Some(p.created_at), updated_at:p.updated_at, account_ids:vec![], url:None, workbench:format!("#/content/image_text/{}",p.id)});
         }
         Ok(out)
     }
     fn workflow(&self, service:&StudioService,id:&str)->Result<ContentWorkflow>{
         let p=image_text_load(service,id)?; let summary=self.list(service)?.into_iter().find(|x|x.id==id).ok_or_else(||FrameError::NotFound("图文项目不存在".into()))?;
         let states=&summary.stage_states; let labels=stage_labels();
-        let stages=labels.into_iter().enumerate().map(|(i,l)|ContentStageView{stage:l.stage,label:l.label,short_label:l.short_label,state:states[i],state_label:states[i].label().into(),summary:match i {0=>"本地材料".into(),1=>p.title.clone(),2=>if p.exported{"HTML 已导出".into()}else{"等待导出".into()},3=>if p.reviewed{"人工已审核".into()}else{"待人工审核".into()},_=>"本地导出，不自动发布".into()}}).collect();
+        let stages=labels.into_iter().enumerate().map(|(i,l)|ContentStageView{stage:l.stage,label:l.label,short_label:l.short_label,state:states[i],state_label:states[i].label().into(),summary:match i {0=>"本地材料".into(),1=>p.title.clone(),2=>if p.exported{"HTML 已导出".into()}else{"等待导出".into()},3=>if p.reviewed{"人工已审核".into()}else{"待人工审核".into()},_=>"本地导出，不自动发布".into()},substeps:Vec::new()}).collect();
         Ok(ContentWorkflow{project:summary,stages,actions:vec![ContentActionView{id:"review".into(),label:"审核通过".into(),stage:PipelineStage::Review,description:"记录人工审核状态".into(),enabled:!p.reviewed,reason:None,requires_confirmation:false,dangerous:false},ContentActionView{id:"export".into(),label:"导出 HTML".into(),stage:PipelineStage::Production,description:"生成本地 HTML 文件".into(),enabled:true,reason:None,requires_confirmation:false,dangerous:false}],pipeline:stage_labels()})
     }
     fn action<'a>(&'a self,service:&'a StudioService,id:Option<&'a str>,action:&'a str,input:&'a Value)->StrategyFuture<'a,Value>{Box::pin(async move{

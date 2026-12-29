@@ -969,7 +969,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "frameflow_content_workflow",
-            "description": "读取一个项目的统一五步流程：各阶段状态（done/current/todo/blocked）、推导依据摘要，以及该内容策略提供的动作（视频：generate_script、produce、review_ai、publish_preview；兴趣卡：push、verify、precheck、submit 等）。只读；不执行动作。人工审核仍在桌面完成。",
+            "description": "读取一个项目的统一五步流程：各阶段状态（done/current/todo/blocked）、推导依据摘要，以及该内容策略提供的动作（视频：generate_script、produce、review_ai、publish_preview；兴趣卡：push、verify、precheck、submit 等）。视频阶段还带有 substeps 小步骤（如 3.1 台本制作、3.2 配音、3.3 分镜、3.4 制作、3.5 检查、3.6 成片）。只读；不执行动作。人工审核仍在桌面完成。",
             "inputSchema": {
                 "type": "object",
                 "properties": {

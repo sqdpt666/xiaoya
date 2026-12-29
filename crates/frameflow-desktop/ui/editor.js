@@ -72,9 +72,15 @@
             ${field(`${key}-source-refs`, '依据来源序号', (scene.source_refs || []).join(' '), { optional: true, hint: '可选：本幕事实/数字对应「参考资料」里的第几条（如 1 2）。只用于追溯，不代表已核实。' })}
             <div class="se-image">${assetField(`${key}-image`, "图片或视频", images, scene.visual_asset, "使用主题背景")}<div class="se-thumb" hidden></div></div>
             <div class="se-ai" data-se-ai>
-              <div class="se-ai-head"><strong>${icon("aperture")}AI 生成这一幕画面</strong><span>调用「能力接入」里启用并配置好密钥的模型，一次点击一次调用，可能计费。</span></div>
+              <div class="se-ai-head"><strong>${icon("aperture")}AI 生成这一幕画面</strong><span>调用「设置 → 模型渠道」里启用的生图 / 生视频能力，一次点击一次调用，可能计费。</span></div>
               <div class="field"><label class="field-label" for="se-${key}-ai-prompt">画面描述 <span class="field-opt">可选 · 留空则从旁白与要点推导</span></label>
                 <textarea class="text-area" id="se-${key}-ai-prompt" data-se-ai-prompt rows="2" maxlength="600" placeholder="例如：雨天公交站台，一个人撑着蓝伞等车，暖色路灯">${esc(scene.image_prompt || "")}</textarea></div>
+              <div class="se-ai-frames">
+                <label class="field"><span class="field-label">首帧参考图 <span class="field-opt">视频可选 · 先出图再生视频，人物与场景更稳定</span></span>
+                  <span class="select-wrap"><select class="select-input" data-se-ai-first-frame aria-label="首帧参考图"><option value="">不指定</option>${images.filter(asset => asset.kind === "image").map(asset => `<option value="${esc(asset.id)}">${esc(asset.name)}</option>`).join("")}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+                <label class="field"><span class="field-label">尾帧参考图 <span class="field-opt">视频可选 · 结尾落在这张图上</span></span>
+                  <span class="select-wrap"><select class="select-input" data-se-ai-last-frame aria-label="尾帧参考图"><option value="">不指定</option>${images.filter(asset => asset.kind === "image").map(asset => `<option value="${esc(asset.id)}">${esc(asset.name)}</option>`).join("")}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+              </div>
               <div class="se-ai-row">
                 <label class="se-ai-confirm"><input type="checkbox" data-se-ai-confirm> 我知道这会真实调用服务商并可能产生费用</label>
                 <span class="se-ai-controls">
@@ -303,7 +309,11 @@
       try {
         const data = await api(`/api/projects/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/visual/generate`, {
           method: "POST",
-          body: { kind, scene_description: description || null, style, confirm_cost: true },
+          body: {
+            kind, scene_description: description || null, style, confirm_cost: true,
+            first_frame_asset_id: $("[data-se-ai-first-frame]", row).value || null,
+            last_frame_asset_id: $("[data-se-ai-last-frame]", row).value || null,
+          },
         });
         upsertJob(data.job);
         status.textContent = "任务已创建，正在生成。可以继续编辑；完成后会自动绑定到这一镜。";

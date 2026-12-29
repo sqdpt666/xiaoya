@@ -137,6 +137,7 @@ async fn videos_and_interest_cards_are_both_projects_with_one_five_stage_pipelin
     assert_eq!(video.id, video_id);
     assert_eq!(video.kind_label, "视频");
     assert_eq!(video.current_stage, PipelineStage::Production);
+    assert_eq!(video.current_substep.as_deref(), Some("3.1 台本制作"));
     assert_eq!(video.status, "草稿");
     assert_eq!(video.workbench, format!("#/projects/{video_id}"));
     let interest = list
@@ -168,6 +169,30 @@ async fn videos_and_interest_cards_are_both_projects_with_one_five_stage_pipelin
         .map(|stage| stage["state"].as_str().unwrap())
         .collect();
     assert_eq!(states, ["done", "done", "current", "todo", "todo"]);
+    // 视频「制作」拆成固定 6 个小步骤：3.1 台本制作 … 3.6 成片。
+    let production = video_flow["stages"][2]["substeps"].as_array().unwrap();
+    let production_steps: Vec<_> = production
+        .iter()
+        .map(|step| {
+            (
+                step["code"].as_str().unwrap(),
+                step["label"].as_str().unwrap(),
+                step["state"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        production_steps,
+        vec![
+            ("3.1", "台本制作", "current"),
+            ("3.2", "配音", "todo"),
+            ("3.3", "分镜", "todo"),
+            ("3.4", "制作", "todo"),
+            ("3.5", "检查", "todo"),
+            ("3.6", "成片", "todo"),
+        ]
+    );
+    assert_eq!(video_flow["project"]["current_substep"], "3.1 台本制作");
     assert_eq!(video_flow["project"]["kind"], "video");
     let action_ids: Vec<_> = video_flow["actions"]
         .as_array()
@@ -196,6 +221,7 @@ async fn videos_and_interest_cards_are_both_projects_with_one_five_stage_pipelin
         .collect();
     assert_eq!(states, ["done", "done", "current", "todo", "todo"]);
     assert_eq!(card_flow["project"]["kind"], "interest_card");
+    assert!(card_flow["stages"][2]["substeps"].as_array().unwrap().is_empty());
     let submit = card_flow["actions"]
         .as_array()
         .unwrap()
@@ -358,6 +384,10 @@ async fn strategy_actions_dispatch_and_confirmation_gates_stay_enforced() {
         .as_str()
         .unwrap()
         .contains("脚本已就绪"));
+    let production = workflow["stages"][2]["substeps"].as_array().unwrap();
+    assert_eq!(production[0]["state"], "done");
+    assert_eq!(production[1]["state"], "current");
+    assert_eq!(workflow["project"]["current_substep"], "3.2 配音");
 
     let unknown = service
         .content_action(
@@ -476,13 +506,29 @@ async fn video_workflow_follows_real_production_review_and_publication_records()
             .cloned()
             .unwrap()
     };
+    let step_states = |service: &StudioService, stage: usize| -> Vec<String> {
+        full_workflow(service, ContentKind::Video, "demo")["stages"][stage]["substeps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|step| step["state"].as_str().unwrap().to_string())
+            .collect()
+    };
 
     // 制作完成 + 内置 AI 预审：制作阶段 Done，审核阶段 Current（等人）。
     assert_eq!(
         states(&service),
         ["done", "done", "done", "current", "todo"]
     );
+    // 台本 → 配音 → 分镜 → 制作 → 检查 → 成片 全部完成，AI 预审已完成，等人工审核。
+    assert_eq!(
+        step_states(&service, 2),
+        ["done", "done", "done", "done", "done", "done"]
+    );
+    assert_eq!(step_states(&service, 3), ["done", "current"]);
+    assert_eq!(step_states(&service, 4), ["todo", "todo"]);
     let workflow = full_workflow(&service, ContentKind::Video, "demo");
+    assert_eq!(workflow["project"]["current_substep"], "4.2 人工审核");
     assert_eq!(workflow["project"]["status"], "待人工审核");
     assert_eq!(workflow["project"]["current_stage"], "review");
     assert_eq!(
@@ -513,6 +559,9 @@ async fn video_workflow_follows_real_production_review_and_publication_records()
     let workflow = full_workflow(&service, ContentKind::Video, "demo");
     assert_eq!(workflow["project"]["status"], "待发布");
     assert_eq!(workflow["project"]["current_stage"], "publish");
+    assert_eq!(workflow["project"]["current_substep"], "5.1 发布预览");
+    assert_eq!(step_states(&service, 3), ["done", "done"]);
+    assert_eq!(step_states(&service, 4), ["current", "todo"]);
     assert_eq!(action(&service, "publish_preview")["enabled"], true);
 
     // 发布预审（尚未提交）仍然是发布 Current，不能误报为已完成。
@@ -529,6 +578,11 @@ async fn video_workflow_follows_real_production_review_and_publication_records()
         full_workflow(&service, ContentKind::Video, "demo")["project"]["status"],
         "待发布"
     );
+    assert_eq!(step_states(&service, 4), ["done", "current"]);
+    assert_eq!(
+        full_workflow(&service, ContentKind::Video, "demo")["project"]["current_substep"],
+        "5.2 逐账号提交"
+    );
 
     // 平台提交记录写入后（只改测试库中的发布记录模拟），五步才全部 Done。
     let mut publication = previews[0].clone();
@@ -543,6 +597,13 @@ async fn video_workflow_follows_real_production_review_and_publication_records()
         .map(|stage| stage["state"].as_str().unwrap())
         .collect();
     assert_eq!(states_now, ["done", "done", "done", "done", "done"]);
+    assert_eq!(
+        step_states(&service, 2),
+        ["done", "done", "done", "done", "done", "done"]
+    );
+    assert_eq!(step_states(&service, 3), ["done", "done"]);
+    assert_eq!(step_states(&service, 4), ["done", "done"]);
+    assert!(workflow["project"].get("current_substep").is_none());
     assert_eq!(workflow["project"]["status"], "已提交 1 个账号");
     assert_eq!(workflow["project"]["current_stage"], "publish");
 
@@ -551,5 +612,44 @@ async fn video_workflow_follows_real_production_review_and_publication_records()
     service.store().update_publication(&publication).unwrap();
     let workflow = full_workflow(&service, ContentKind::Video, "demo");
     assert_eq!(workflow["stages"][4]["state"], "blocked");
+    assert_eq!(workflow["stages"][4]["substeps"][1]["state"], "blocked");
+    assert_eq!(workflow["project"]["current_substep"], "5.2 逐账号提交");
     assert_eq!(workflow["project"]["status"], "提交结果待核对");
+}
+
+#[tokio::test]
+async fn failed_qa_blocks_check_and_keeps_package_substep_pending() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cfg = video_test_config();
+    cfg.policy.min_video_secs = 9999.0;
+    cfg.save(&dir.path().join("config.toml")).unwrap();
+    let service = StudioService::open(dir.path()).unwrap();
+    service
+        .add_account(AddAccountRequest {
+            display_name: "QA 小步骤测试号".into(),
+            external_id: None,
+            account_id: Some("qa-substep-test".into()),
+        })
+        .unwrap();
+    service
+        .create_sample_project(Some("demo"), None)
+        .await
+        .unwrap();
+    let report = service.produce_project("demo", false).await.unwrap();
+    assert!(!report.qa_passed, "成片时长低于策略下限时应失败");
+    let workflow = full_workflow(&service, ContentKind::Video, "demo");
+    let production = workflow["stages"][2]["substeps"].as_array().unwrap();
+    let states: Vec<_> = production
+        .iter()
+        .map(|step| step["state"].as_str().unwrap())
+        .collect();
+    assert_eq!(states, ["done", "done", "done", "done", "blocked", "todo"]);
+    assert_eq!(production[4]["code"], "3.5");
+    assert_eq!(production[4]["label"], "检查");
+    assert_eq!(production[5]["code"], "3.6");
+    assert_eq!(production[5]["label"], "成片");
+    assert_eq!(
+        workflow["project"]["current_substep"],
+        "3.5 检查"
+    );
 }

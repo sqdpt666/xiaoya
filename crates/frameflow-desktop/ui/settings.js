@@ -1,6 +1,6 @@
   // Settings are saved one section at a time. Keep drafts out of persistent browser storage.
   const settingsUI = {
-    saved: null, drafts: {}, loading: false, loadError: "", saving: "", jump: "",
+    saved: null, drafts: {}, loading: false, loadError: "", saving: "", jump: "", tab: "channels", channels: null,
     text: "清晨六点，海边的第一班渡轮准时靠岸。今天，我们从这里出发。",
     preview: null, previewing: false, previewError: "", diagnosing: false, voiceJob: null, jobBusy: false, jobNotice: "", jobReply: "",
     savedVoices: {},
@@ -8,10 +8,23 @@
     // test of the draft values, never auto-saved and never persisted.
     probe: null, probing: false, probeSeq: 0,
   };
-  const settingsTitles = { ai: "脚本写作", tts: "配音", engine: "视频工具与字体", integrations: "渠道与数据源" };
+  const settingsTabs = [
+    { id: "channels", label: "模型渠道", icon: "plug" },
+    { id: "ai", label: "脚本写作", icon: "pen" },
+    { id: "tts", label: "配音", icon: "audio" },
+    { id: "generation", label: "生成与工具", icon: "aperture" },
+    { id: "integrations", label: "渠道与数据源", icon: "link" },
+    { id: "workspace", label: "本机工作区", icon: "folder" },
+    { id: "engine", label: "视频工具与字体", icon: "terminal" },
+    { id: "about", label: "关于与更新", icon: "info" },
+  ];
+  const settingsTitles = {
+    channels: "模型渠道", ai: "脚本写作", tts: "配音", generation: "生成与工具",
+    integrations: "渠道与数据源", workspace: "本机工作区", engine: "视频工具与字体", about: "关于与更新",
+  };
   const settingsProviders = {
-    ai: { builtin: "生成提纲 · 离线", openai: "AI 写脚本 · 兼容 OpenAI", cli: "本机写作工具" },
-    tts: { volc: "豆包语音 · 火山引擎", system: "Windows 系统语音 · 离线", jianying: "剪映配音 · 实验性（消耗剪映积分）", openai: "在线配音 · 兼容 OpenAI", cli: "本机配音工具", silence: "不配音 · 预览画面" },
+    ai: { builtin: "离线提纲（不调用模型）", openai: "模型渠道（自动降级）", cli: "本机写作工具" },
+    tts: { volc: "豆包语音（渠道）", system: "Windows 系统语音 · 离线", jianying: "剪映配音 · 实验性（消耗剪映积分）", openai: "在线配音（渠道）", cli: "本机配音工具", silence: "不配音 · 预览画面" },
   };
 
   function settingsSection(section) {
@@ -44,6 +57,29 @@
   function settingsProvider(section) {
     const configured = settingsSection(section).cli?.configured;
     const current = settingsValue(section, "provider");
+    if (section === "tts") {
+      const speech = (settingsUI.channels?.channels || []).find((channel) => channel.enabled && channel.speech && channel.speech.enabled);
+      if (speech) {
+        const saved = settingsSection("tts").provider;
+        const engine = speech.speech.protocol === "volc" ? "volc" : "openai";
+        const channelValue = ["openai", "volc"].includes(saved) ? saved : engine;
+        const inChannelMode = current === "openai" || current === "volc";
+        const rows = [
+          ["channel", channelValue, "模型渠道（自动降级）", inChannelMode],
+          ["system", "system", "Windows 系统语音 · 离线", current === "system"],
+          ["jianying", "jianying", "剪映配音 · 实验性（消耗剪映积分）", current === "jianying"],
+          ["cli", "cli", "本机配音工具", current === "cli"],
+          ["silence", "silence", "不配音 · 预览画面", current === "silence"],
+        ];
+        const choices = rows.map(([key, value, label, selected]) => {
+          const missing = value === "cli" && !configured;
+          return `<option value="${value}"${selected ? " selected" : ""}${missing ? " disabled" : ""}>${label}${missing ? "（需先在本机配置）" : ""}</option>`;
+        }).join("");
+        const known = inChannelMode || ["system", "jianying", "cli", "silence"].includes(current);
+        return `<div class="field"><label class="field-label" for="settings-tts-provider">语音来源</label>
+          <div class="select-wrap"><select class="select-input" required name="provider" id="settings-tts-provider">${known ? choices : `<option value="" selected disabled>请选择语音来源</option>${choices}`}</select>${icon("chevron-down", "select-chevron")}</div></div>`;
+      }
+    }
     const choices = Object.entries(settingsProviders[section]).map(([value, label]) => {
       const missing = value === "cli" && !configured;
       return `<option value="${value}"${current === value ? " selected" : ""}${missing ? " disabled" : ""}>${label}${missing ? "（需先在本机配置）" : ""}</option>`;
@@ -67,42 +103,63 @@
         <div class="settings-secret-row"><input class="text-input" type="password" id="settings-${section}-secret" data-settings-secret autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key（不会显示，不写进配置）"><button type="button" class="btn btn-secondary btn-sm" data-action="settings-secret-save" data-section="${section}">保存密钥</button><button type="button" class="btn btn-ghost btn-sm" data-action="settings-secret-clear" data-section="${section}">清除已存密钥</button></div></div></div></details>`;
   }
 
+  function settingsChannelSummaryCard(kind) {
+    const view = settingsUI.channels;
+    const channels = view?.channels || [];
+    const order = kind === "llm" ? (view?.llm_order || []) : (view?.speech_order || []);
+    const label = kind === "llm" ? "大模型" : "语音合成";
+    const chips = channels.filter((channel) => channel[kind]).map((channel) => {
+      const status = channel[`${kind}_status`] || {};
+      return `<span class="channel-cap-chip is-${status.ready ? "ready" : "warn"}"><i></i>${esc(channel.name || channel.id)}${status.ready ? "" : ` · ${esc(status.configured ? "未找到密钥" : "待补齐")}`}</span>`;
+    }).join("");
+    const hasDeclared = channels.some((channel) => channel[kind]);
+    const hint = !hasDeclared
+      ? `还没有配置${label}渠道，请先到「模型渠道」添加并启用。`
+      : order.length
+        ? `调用顺序：${order.join(" → ")}${view?.fallback ? "（失败时自动降级）" : "（自动降级已关闭）"}`
+        : `已声明${label}能力，但没有启用的渠道。`;
+    return `<div class="channel-mode-card">
+      <div class="channel-mode-head"><strong>${icon(kind === "llm" ? "plug" : "audio")}${label}渠道</strong>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="settings-tab" data-tab="channels">管理模型渠道${icon("arrow-right")}</button></div>
+      <p class="field-hint">${esc(hint)}</p>
+      ${chips ? `<div class="channel-caps">${chips}</div>` : ""}
+    </div>`;
+  }
+
   function settingsModelFields(section) {
     const provider = settingsValue(section, "provider");
     const timeout = settingsInput(section, "timeout_secs", "请求超时（秒）", 'type="number" required min="1" max="3600"');
     let fields = "";
-    if (provider === "openai") fields = settingsApiFields(section);
-    if (provider === "cli") fields = `<p class="settings-hint">使用本机已配置的工具。如需更换，请修改本机配置文件。本机写作工具不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
     if (section === "ai") {
-      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请选「AI 写脚本」。内置提纲是离线模板，不是语言模型，也不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
-      if (provider === "openai") {
-        const efforts = [["", "跟随模型"], ["none", "关闭思考"], ["minimal", "最低"], ["low", "低"], ["medium", "中"], ["high", "高"]];
-        const effort = String(settingsValue("ai", "reasoning_effort") || "");
-        const thinking = Boolean(effort && effort !== "none");
-        const choices = efforts.map(([value, label]) => `<option value="${value}"${value === effort ? " selected" : ""}>${label}</option>`).join("");
-        const temperature = settingsInput("ai", "temperature", "温度（0–2）", `type="number" required min="0" max="2" step="0.01"${thinking ? " disabled" : ""}`);
-        const sendTemp = Boolean(settingsValue("ai", "send_temperature")) && !thinking;
-        fields += `<div class="field-grid"><div class="field"><label class="field-label" for="settings-ai-reasoning_effort">思考强度</label><div class="select-wrap"><select class="select-input" name="reasoning_effort" id="settings-ai-reasoning_effort">${choices}</select>${icon("chevron-down", "select-chevron")}</div></div>${timeout}</div>
-          <div class="field-grid">${temperature}<label class="settings-switch settings-temp-switch"><input type="checkbox" name="send_temperature" id="settings-ai-send_temperature"${sendTemp ? " checked" : ""}${thinking ? " disabled" : ""}><span><strong>发送温度参数</strong><small>${thinking ? "当前启用了思考强度，不发送温度。" : "关闭则交给模型默认；温度为 0 更稳定，提高会更发散。"}</small></span></label></div>
-          <p class="field-hint">不确定模型是否支持思考强度时，选「跟随模型」。生成脚本会把创作内容发给所选服务，可能计费。</p>`;
+      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请把脚本写作改为「模型渠道」或「本机写作工具」。内置提纲是离线模板，不是语言模型，也不能用于 AI 策略生成。</p>`;
+      if (provider === "cli") {
+        return `<p class="settings-hint">使用本机已配置的工具。本机写作工具不能用于 AI 策略生成（AI 策略需要支持工具调用的大模型渠道）。</p>
+          <div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
+          <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>`;
       }
-      return `${fields}<div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
-        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>${provider === "openai" ? settingsAiProbeHtml() : ""}`;
+      return `${settingsChannelSummaryCard("llm")}<p class="settings-hint">模型名称、上下文窗口、最大输出、温度、思考强度与密钥都在「模型渠道」中按渠道保存；这里只保留写作偏好。修改渠道后，下一次生成、预审与委托立即生效。</p>
+        <div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
+        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>${settingsAiProbeHtml()}`;
     }
+    const speechChannels = (settingsUI.channels?.channels || []).filter((channel) => channel.speech);
     if (provider === "system") {
       const voices = settingsSection("tts").system_voices || [];
       fields += `<div>${settingsInput("tts", "voice", "本机音色", "", "留空使用系统默认语音", voices)}
         <p class="field-hint">${voices.length ? `检测到 ${voices.length} 个系统音色。清空后可重新选择或使用系统默认语音。` : "未检测到可用的 Windows 系统语音，请安装语音包后重新检测。"}</p></div>
         <div class="field-grid">${settingsInput("tts", "rate", "语速（−10 至 10）", 'type="number" required min="-10" max="10"')}${timeout}</div>`;
-    } else if (provider === "openai") {
-      const voices = ["alloy", "nova", "coral", "ash", "echo", "fable", "onyx", "sage", "shimmer", "verse"];
-      fields += `<div class="field-grid">${settingsInput("tts", "voice", "音色 ID", "required", "选择或输入音色", voices)}${timeout}</div>
-        <p class="settings-hint">请填写服务商支持的音色 ID。保存后，试听和制作会将文案发送给该服务，可能计费。</p>`;
     } else if (provider === "jianying") {
       const allowed = settingsSection("integrations").jianying_allow_write_tools;
       fields = `<div class="safety-callout">${icon("sparkles")}<div><strong>由剪映桌面助手完成配音</strong><p>小芽新建独立草稿，把整篇口播交给剪映做文本朗读，再导出音频给小芽使用。每次重新生成约需 10–60 秒，可能消耗剪映积分。请保留剪映客户端已登录，勿在剪映中切换到其他草稿。</p></div></div>
         <div>${settingsInput("tts", "voice", "音色偏好（选填）", "", "例如：温柔女声；留空由剪映自动挑选")}
-        <p class="field-hint">不是完整音色库：只把偏好交给剪映助手，实际采用的音色与是否可用以剪映回执为准。${allowed ? "" : "当前未允许剪映写入，生成会失败；请在下方「应用连接」开启写入。"}</p></div>`;
+        <p class="field-hint">不是完整音色库：只把偏好交给剪映助手，实际采用的音色与是否可用以剪映回执为准。${allowed ? "" : "当前未允许剪映写入，生成会失败；请在「渠道与数据源」开启写入。"}</p></div>`;
+    } else if (provider === "silence") {
+      fields = `<p class="settings-hint">仅用于预演画面和字幕，成片没有人声。</p>`;
+    } else if (speechChannels.length) {
+      fields += `${settingsChannelSummaryCard("speech")}<p class="settings-hint">语音的模型、音色、语速与密钥在「模型渠道」的语音合成能力中配置；修改渠道后，下一次试听或制作立即生效。</p>`;
+    } else if (provider === "openai") {
+      const voices = ["alloy", "nova", "coral", "ash", "echo", "fable", "onyx", "sage", "shimmer", "verse"];
+      fields += `${settingsApiFields("tts")}<div class="field-grid">${settingsInput("tts", "voice", "音色 ID", "required", "选择或输入音色", voices)}${timeout}</div>
+        <p class="settings-hint">还没有语音合成渠道：在这里保存后会创建「默认渠道」的语音能力。请填写服务商支持的音色 ID，试听和制作可能计费。</p>`;
     } else if (provider === "volc") {
       const saved = settingsSection("tts");
       const defaults = saved.volc_defaults || {};
@@ -111,13 +168,11 @@
           <p class="field-hint"><span data-key-status${known && saved.provider === 'volc' ? "" : " hidden"}>${saved.key_present ? "已找到豆包密钥，尚未联网验证。" : "未找到豆包密钥。"}</span>${defaults.legacy_available ? "可沿用本机已有的豆包配置。" : ""}只填变量名，勿粘贴密钥。</p></div>
         <div class="field-grid">${settingsInput("tts", "model", "资源 ID（2.0 / 3.0）", "required", defaults.resource_id || "seed-tts-3.0")}${settingsInput("tts", "voice", "豆包音色 ID", "required", defaults.speaker || "zh_female_vv_uranus_bigtts")}</div>
         <div class="field-grid">${settingsInput("tts", "rate", "语速（−5 至 10）", 'type="number" required min="-5" max="10"')}${timeout}</div>
-        <p class="field-hint">0 为原速，每调一格改变 10%。</p>
-        <p class="settings-hint">试听和制作会将文案发给豆包，可能计费。</p>`;
-    } else if (provider === "silence") {
-      fields = `<p class="settings-hint">仅用于预演画面和字幕，成片没有人声。</p>`;
+        <p class="field-hint">0 为原速，每调一格改变 10%。试听和制作会将文案发给豆包，可能计费。</p>`;
     }
     return `${fields}<details class="settings-extra"><summary>分镜时长与停顿</summary><div class="field-grid">${settingsInput("tts", "min_scene_secs", "每个镜头至少（秒）", 'type="number" required min="0.5" max="30" step="any"')}
-      ${settingsInput("tts", "trailing_silence_ms", "镜头末尾停顿（毫秒）", 'type="number" required min="0" max="5000"')}</div></details>`;
+      ${settingsInput("tts", "trailing_silence_ms", "镜头末尾停顿（毫秒）", 'type="number" required min="0" max="5000"')}</div>
+      <div class="field-grid">${settingsInput("tts", "partner_voice", "提问角色音色（选填）", "", "仅用于标记为由提问角色讲述的分镜；填当前配音渠道支持的音色名，留空则与主讲相同")}</div></details>`;
   }
 
   function settingsEngineFields() {
@@ -298,7 +353,7 @@
     const ready = settingsUI.saved[`${section}_ready`];
     const provider = settingsSection(section).provider;
     const test = ["builtin", "silence"].includes(provider);
-    const label = { builtin: "离线提纲", silence: "无声", openai: "已找到密钥", volc: "已找到密钥", cli: "已找到工具", system: "已找到音色" }[provider] || "已设置";
+    const label = { builtin: "离线提纲", silence: "无声", openai: "模型渠道", volc: "豆包语音", cli: "已找到工具", system: "已找到音色", jianying: "剪映配音" }[provider] || "已设置";
     const badge = model ? `<span class="status-badge status-${!ready ? "error" : test ? "warning" : "ready"}" data-saved-badge${dirty ? " hidden" : ""}>${ready ? label : "待配置"}</span>` : "";
     const fields = model ? `${settingsProvider(section)}<div class="settings-fields" data-provider-fields>${settingsModelFields(section)}</div>`
       : section === "engine" ? settingsEngineFields() : settingsIntegrationFields();
@@ -315,25 +370,64 @@
       </form>${section === "tts" ? settingsAudition() : ""}</section>`;
   }
 
-  function renderSettings() {
-    if (!settingsUI.saved && !settingsUI.loading && !settingsUI.loadError) loadSettings();
-    const header = `<div class="page-head"><div class="page-head-copy">
-      <h1 class="page-title">创作设置</h1><p class="page-desc">脚本和配音分别保存，下次制作时生效。已有成片保持原样。</p></div>
-      <div class="page-actions"><button type="button" class="btn btn-secondary" data-action="health-details">${icon("shield")}检查与修复</button></div></div>`;
-    if (settingsUI.loadError) return `${header}<div class="form-alert" role="alert">${esc(settingsUI.loadError)}<button type="button" class="btn btn-secondary btn-sm" data-action="settings-reload">重新读取</button></div>`;
-    if (!settingsUI.saved) return `${header}<div class="state-card" role="status"><span class="spinner spinner-lg"></span>正在读取本机配置…</div>`;
-    const extra = settingsUI.saved.engine_warning || settingsUI.drafts.engine || settingsUI.drafts.integrations || settingsUI.advanced;
-    return `${header}<div class="settings-columns">${settingsForm("ai")}${settingsForm("tts")}</div>
-      <details class="settings-more settings-extra" id="settings-more"${extra ? ' open' : ''}>
-        <summary>更多设置 · 剪辑/发布/数据源渠道、视频工具、字体</summary>
-        <div class="settings-columns">${settingsForm("integrations")}${settingsForm("engine")}</div>
-        <p class="settings-path">${icon("folder")}<span>本机配置 · <code>${esc(settingsUI.saved.config_path)}</code></span></p>
-      </details>${renderUpdatePanel()}`;
+  function renderWorkspaceSettings() {
+    const ws = STATE.summary?.workspace || {};
+    const name = ws.name || "我的视频工作室";
+    const root = ws.root || "";
+    const accountCount = (STATE.summary?.accounts || []).length;
+    return `<section class="panel settings-panel" id="settings-workspace" tabindex="-1">
+      <div class="panel-head"><div><span class="panel-kicker">LOCAL WORKSPACE</span><h2 class="panel-title">本机工作区</h2></div></div>
+      <div class="panel-body settings-fields">
+        <p class="settings-hint">${icon("folder")}<span><strong>本机工作区</strong>是这台电脑上保存项目、素材、知识库、抖音账号资料和模型渠道配置的文件夹。无需注册或登录云账号即可使用，数据保存在你本机。</span></p>
+        <div class="workspace-info-card">
+          <div class="workspace-info-row"><span>当前工作区</span><strong>${esc(name)}</strong></div>
+          <div class="workspace-info-row"><span>本机路径</span><code>${esc(root || "未读取到路径")}</code></div>
+          <div class="workspace-info-row"><span>工作区内的账号</span><strong>${accountCount ? `${accountCount} 个抖音账号资料` : "还没有抖音账号"}</strong></div>
+          <div class="workspace-info-row"><span>版本</span><strong>小芽 ${esc(STATE.summary?.product?.version || "")}</strong></div>
+        </div>
+        <div class="workspace-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="choose-workspace">${icon("folder")}更换工作区…</button>
+          <a class="btn btn-secondary btn-sm" href="#/accounts">${icon("douyin")}管理抖音账号</a>
+        </div>
+        <p class="field-hint">更换工作区会打开并重启应用，切换到另一个文件夹里的项目与配置；原工作区数据不会被删除。</p>
+        <div class="workspace-note">
+          <strong>工作区和账号是什么关系？</strong>
+          <p>工作区是本机资料仓库，抖音账号是保存在其中的身份资料，两者不是一一绑定关系：一个工作区可以保存多个抖音账号，项目、素材和知识库还可以按账号划分适用范围。切换或扫码登录另一个抖音账号不会切换工作区；只有更换工作区才会更换整套资料。</p>
+          <p>所以工作区入口放在设置里统一管理，账号继续在「抖音」页扫码绑定或切换即可。</p>
+        </div>
+        <p class="settings-path">${icon("folder")}<span>配置文件 · <code>${esc(settingsUI.saved?.config_path || "")}</code></span></p>
+      </div>
+    </section>`;
   }
 
-  document.addEventListener('toggle', event => {
-    if (event.target.id === 'settings-more' && event.target.isConnected) settingsUI.advanced = event.target.open;
-  }, true);
+  function renderSettings() {
+    if (!settingsUI.saved && !settingsUI.loading && !settingsUI.loadError) loadSettings();
+    const route = parseRoute();
+    if (route.view === "settings" && route.tab && settingsTabs.some((item) => item.id === route.tab)) settingsUI.tab = route.tab;
+    const tab = settingsTabs.some((item) => item.id === settingsUI.tab) ? settingsUI.tab : "channels";
+    settingsUI.tab = tab;
+    const header = `<div class="page-head"><div class="page-head-copy">
+      <h1 class="page-title">设置</h1><p class="page-desc">模型渠道、脚本与配音、工具与工作区都在这里管理。</p></div>
+      <div class="page-actions"><button type="button" class="btn btn-secondary" data-action="health-details">${icon("shield")}检查与修复</button></div></div>`;
+    const nav = `<nav class="settings-nav" aria-label="设置分类">${settingsTabs.map((item) => `<button type="button" class="settings-nav-item${item.id === tab ? " is-active" : ""}" data-action="settings-tab" data-tab="${item.id}"${item.id === tab ? ' aria-current="page"' : ""}>${icon(item.icon)}<span>${esc(item.label)}</span></button>`).join("")}</nav>`;
+    const shell = (content, loading = false) => `${header}<div class="settings-layout">${nav}<div class="settings-content" id="settings-content" tabindex="-1">${loading ? `<div class="state-card" role="status"><span class="spinner spinner-lg"></span>${esc(content)}</div>` : content}</div></div>`;
+    if (settingsUI.loadError) return shell(`<div class="form-alert" role="alert">${esc(settingsUI.loadError)}<button type="button" class="btn btn-secondary btn-sm" data-action="settings-reload">重新读取</button></div>`);
+    if (!settingsUI.saved) return shell("正在读取本机配置…", true);
+    let content = "";
+    switch (tab) {
+      case "channels": content = renderChannelsTab(); break;
+      case "ai": content = settingsForm("ai"); break;
+      case "tts": content = settingsForm("tts"); break;
+      case "generation": content = renderCapabilities(); break;
+      case "integrations": content = settingsForm("integrations"); break;
+      case "workspace": content = renderWorkspaceSettings(); break;
+      case "engine": content = settingsForm("engine"); break;
+      case "about": content = renderUpdatePanel(); break;
+      default: content = renderChannelsTab();
+    }
+    return shell(content);
+  }
+
   document.addEventListener('invalid', event => {
     if (event.target.closest('form[data-settings]')) {
       for (let node = event.target.parentElement; node; node = node.parentElement) {
@@ -344,13 +438,30 @@
 
   function jumpToSettings() {
     if (!settingsUI.jump) return;
-    const target = $(`#settings-${settingsUI.jump}`);
-    if (!target) return;
+    const section = settingsUI.jump;
     settingsUI.jump = "";
-    const more = target.closest('details');
-    if (more) more.open = true;
+    const tab = settingsTabs.some((item) => item.id === section) ? section : "channels";
+    if (settingsUI.tab !== tab) {
+      settingsUI.tab = tab;
+      const target = `#/settings/${tab}`;
+      if (location.hash !== target) history.replaceState(null, "", target);
+      render();
+    }
+    const target = $(`#settings-${tab}`);
+    if (!target) return;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "start" });
+  }
+
+  /// Refresh both config views without the loading spinner (used after
+  /// channel edits because they may auto-switch the AI/TTS mode).
+  async function refreshSettingsQuiet() {
+    try {
+      const [saved, view] = await Promise.all([api("/api/settings"), api("/api/channels")]);
+      if (saved?.ai && saved.tts) acceptSettings(saved);
+      if (view) { settingsUI.channels = view; channelsUI.view = view; }
+      if (STATE.route.view === "settings") render();
+    } catch (_) { /* the visible save already succeeded; next open refreshes */ }
   }
 
   async function loadSettings() {
@@ -359,8 +470,19 @@
     settingsUI.loadError = "";
     let saved = null;
     try {
-      saved = await api("/api/settings");
+      const [settingsResult, channelsResult] = await Promise.allSettled([api("/api/settings"), api("/api/channels")]);
+      if (settingsResult.status !== "fulfilled") throw settingsResult.reason;
+      saved = settingsResult.value;
       if (!saved?.ai || !saved.tts || !saved.video || !saved.integrations) throw new Error("未能读取完整的工作区配置。");
+      if (channelsResult.status === "fulfilled") {
+        settingsUI.channels = channelsResult.value;
+        channelsUI.view = channelsResult.value;
+        channelsUI.error = "";
+      } else {
+        settingsUI.channels = null;
+        channelsUI.view = null;
+        channelsUI.error = channelsResult.reason?.message || String(channelsResult.reason);
+      }
       acceptSettings(saved);
       settingsUI.probe = null;
       settingsUI.probing = false;
@@ -381,8 +503,9 @@
   }
 
   window.addEventListener("hashchange", () => {
-    if (parseRoute().view !== "settings") settingsUI.jump = "";
-    else if (settingsUI.jump) requestAnimationFrame(jumpToSettings);
+    const route = parseRoute();
+    if (route.view !== "settings") settingsUI.jump = "";
+    else if (route.tab && settingsTabs.some((item) => item.id === route.tab)) settingsUI.tab = route.tab;
     settingsUI.loadError = "";
     if (!settingsUI.saving && !settingsUI.previewing) settingsUI.saved = null;
   });
@@ -431,7 +554,7 @@
       if (settingsSavedValue(section, input.name) === normalized) delete draft[input.name];
       else draft[input.name] = value;
       if (input.name === "provider") {
-        const shared = section === "ai" ? ["provider", "extra_instructions"] : ["provider", "trailing_silence_ms", "min_scene_secs", "timeout_secs"];
+        const shared = section === "ai" ? ["provider", "extra_instructions"] : ["provider", "trailing_silence_ms", "min_scene_secs", "timeout_secs", "partner_voice"];
         for (const key of Object.keys(draft)) if (!shared.includes(key)) delete draft[key];
         if (value === "builtin") delete draft.extra_instructions;
         if (value === "silence" || value === "cli") delete draft.timeout_secs;
@@ -517,6 +640,7 @@
         panel.outerHTML = settingsForm(section);
         updateSettingsButtons();
       }
+      if (section === "ai" || section === "tts") void refreshSettingsQuiet();
       const title = `${settingsTitles[section]}设置已保存`;
       if (settingsUI.saved[`${section}_ready`] === false) toast(settingsUI.saved[`${section}_detail`], "warning", title);
       else toast(`${title}。`, "success");
@@ -821,6 +945,15 @@
     if (!button) return;
     const { action, id, section } = button.dataset;
     switch (action) {
+      case "settings-tab": {
+        const tab = settingsTabs.some((item) => item.id === button.dataset.tab) ? button.dataset.tab : "channels";
+        settingsUI.tab = tab;
+        const target = `#/settings/${tab}`;
+        if (location.hash !== target) history.replaceState(null, "", target);
+        render();
+        $("#view-root")?.scrollIntoView({ block: "start" });
+        break;
+      }
       case "settings-reload": await loadSettings(); break;
       case "settings-revert":
         const key = button.closest("form").dataset.settings;
@@ -839,8 +972,12 @@
       case "diagnostic-settings":
         closeModal();
         settingsUI.jump = section;
-        if (STATE.route.view === "settings") jumpToSettings();
-        else location.hash = "#/settings";
+        if (STATE.route.view === "settings") {
+          const tab = settingsTabs.some((item) => item.id === section) ? section : "channels";
+          settingsUI.tab = tab;
+          history.replaceState(null, "", `#/settings/${tab}`);
+          render();
+        } else location.hash = `#/settings/${settingsTabs.some((item) => item.id === section) ? section : "channels"}`;
         break;
     }
   });

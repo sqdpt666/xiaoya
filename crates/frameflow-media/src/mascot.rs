@@ -16,6 +16,9 @@ use tiny_skia::{
 };
 use std::f32::consts::PI;
 
+#[path = "mascot/stage.rs"]
+mod stage;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Gesture {
     Wave,
@@ -1453,6 +1456,14 @@ pub(super) fn draw(
     mouth: MouthShape,
     canvas: &mut Pixmap,
 ) {
+    if scene
+        .directing
+        .as_ref()
+        .is_some_and(|d| !d.stage.is_empty() || d.buddy_speaks())
+    {
+        stage::draw(engine, geom, scene, presenter, time, local_t, duration, pill, mouth, canvas);
+        return;
+    }
     let t = clamp01(local_t / duration);
     paint_world(canvas, geom, time, presenter.tone);
     let layout = layout_for(

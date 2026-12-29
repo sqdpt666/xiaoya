@@ -19,10 +19,12 @@ fn main() {
         "account_login.js",
         "data.js",
         "team.js",
+        "agents.js",
         "studio_recovery.js",
         "interest_cards.js",
         "content_projects.js",
         "capabilities.js",
+        "channels_ui.js",
         "update.js",
     ];
     let app = fs::read_to_string(ui.join("app.js")).expect("read ui/app.js");
@@ -49,6 +51,7 @@ fn main() {
         "data.css",
         "login.css",
         "team.css",
+        "agents.css",
         "studio_recovery.css",
         "polish.css",
         "interest_cards.css",

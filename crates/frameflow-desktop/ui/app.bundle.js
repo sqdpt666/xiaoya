@@ -71,6 +71,16 @@
     ["hot_search", "抖音热榜", "fetch_hot_search_list"],
   ];
   const HELP_TOPICS = {
+    agents: {
+      eyebrow: "AGENT TEAM / 智能体编排",
+      title: "怎样用 Agent Team 推进项目？",
+      lead: "主 Agent 按团队方案把任务分派给子 Agent；任务、依赖和交接都是声明式数据，状态始终来自真实产物。",
+      groups: [
+        { title: "主子 Agent", items: ["每个团队有且只有 1 个主 Agent（leader）负责编排，子 Agent 通过「汇报对象」组成层级。", "在「团队方案」里可以复制内置方案并调整 Agent 名称、职责、指令与汇报关系，再应用到项目。"] },
+        { title: "任务与依赖", items: ["每个任务绑定一个真实动作（写脚本、匹配配图、配音、渲染与质检、AI 预审）和负责 Agent，按依赖拓扑执行。", "自动执行 / 执行前确认 / 人工关口三种方式：人工审核与发布固定为人工关口，Agent 不会代你通过或发布。"] },
+        { title: "运行与停下", items: ["「自动运行到关口」会连续执行自动任务，遇到确认步骤、人工审核、发布或任何失败都会立刻停下。", "失败不会自动重试，也不会重复计费；确认原因后可点「重试」再执行一次。每次运行保留步骤快照与事件日志。"] },
+      ],
+    },
     mandates: {
       eyebrow: "AI 委托", title: "怎样把目标变成每日计划？",
       lead: "先选账号和指标，写下受众与内容方向。目标数字以“目标增量”栏为准。",
@@ -82,30 +92,31 @@
     },
     "quick-start": {
       eyebrow: "HELP / 使用帮助",
-      title: "四步，把想法送到发布",
+      title: "五步，把想法送到发布",
       lead: "需要解释时，点各个位置旁的「?」。页面只展示当下要做的决定。",
       groups: [
-        { title: "主流程", items: ["创建项目：定主题，选择归属抖音号（可多选）。", "制作：本机完成脚本、配音、画面、质检、打包，并自动生成 AI 预审。", "审核：AI 列出提醒，由你阅读后人工通过或退回。", "发布：按归属账号生成预审，逐条确认后才可能提交。"] },
+        { title: "主流程", items: ["信息采集与选题：定主题和归属抖音号（可多选），资料库与知识库可继续补充。", "制作：本机完成 3.1 台本制作 → 3.2 配音 → 3.3 分镜 → 3.4 制作 → 3.5 检查 → 3.6 成片，并自动生成 AI 预审。", "审核：4.1 AI 预审列出提醒，4.2 由你阅读后人工通过或退回。", "发布：5.1 生成发布预览，5.2 按账号逐条确认后才可能提交。"] },
         { title: "想马上开始", items: ["点「新建项目」做自己的视频。", "或点「一键体验示例成片」，完成后停在人工审核前，不会自动发布。"] },
         { title: "两个安心规则", items: ["任何内容变化都会让旧审核与旧发布预审失效。", "AI 或 Agent 不能替你人工通过，默认工作台/MCP 也不能真实发布。"] },
       ],
     },
     "flow": {
-      eyebrow: "GUIDE / 四阶段",
-      title: "为什么是这四步？",
-      lead: "每一步只有一个目标，完成后再进入下一步。",
+      eyebrow: "GUIDE / 五步流程",
+      title: "五步流程与小步骤",
+      lead: "五个大步骤的顺序对所有内容类型固定；每个大步骤还能拆成可核对的小步骤。",
       groups: [
-        { title: "创建 → 制作", items: ["创建只定义项目和归属抖音号，不调用 AI。", "制作按需生成脚本并产出成片、QA 与交付包，同时自动生成 AI 预审。"] },
-        { title: "审核 → 发布", items: ["AI 预审给出提醒，人工给出通过或退回的最终决定。", "通过后按账号生成发布预审；提交前再逐条确认。"] },
+        { title: "1 信息采集 → 2 选题", items: ["信息采集统计参考来源、可用素材与适用知识，可在资料库/知识库继续补充。", "选题确认主题与内容方向；立项本身不调用 AI。"] },
+        { title: "3 制作（3.1–3.6）", items: ["3.1 台本制作 → 3.2 配音 → 3.3 分镜 → 3.4 制作 → 3.5 检查 → 3.6 成片。", "每步都由真实产物推导：脚本、配音时间轴、渲染成片、QA 报告与交付包。"] },
+        { title: "4 审核 → 5 发布", items: ["审核：4.1 AI 预审给出提醒，4.2 人工给出通过或退回的最终决定。", "发布：5.1 发布预览冻结方案，5.2 逐账号确认提交；结果未知不会自动重试。"] },
       ],
       tip: "重做、改脚本或换归属账号后，旧审核和旧发布预审都会失效。",
     },
     "produce": {
       eyebrow: "GUIDE / 制作",
       title: "「制作」会做什么？",
-      lead: "点一次，本机完成全部制作工序；不会上传或发布。",
+      lead: "点一次，本机完成 3.1–3.6 全部制作工序；不会上传或发布。",
       groups: [
-        { title: "一次完成", items: ["没有脚本时先生成脚本；已有脚本会直接使用。", "配音 → 按真实语音长度生成时间轴 → 自绘画面与封面 → QA → 交付包。", "QA 通过后自动生成 AI 预审，然后进入「审核（AI+人工）」。"] },
+        { title: "一次完成", items: ["3.1 台本制作：没有脚本时先生成脚本；已有脚本会直接使用。", "3.2 配音 → 3.3 分镜（按真实语音长度生成时间轴）→ 3.4 制作（自绘画面与封面）→ 3.5 检查 → 3.6 成片（交付包）。", "3.5 检查通过后自动生成 4.1 AI 预审，然后进入「审核（AI+人工）」。"] },
         { title: "需要知道", items: ["首次渲染通常要几十秒到几分钟，请保持页面打开。", "如果 AI 预审失败，成片和交付包会保留，可以单独重试 AI 预审。"] },
       ],
     },
@@ -281,9 +292,9 @@
     other: ["其他", "other"],
   };
   const VIEW_META = {
+    agents: ["AGENT TEAM", "智能体编排"],
     mandates: ["MANDATES", "AI 委托"],
-    settings: ["SETTINGS", "模型与配音"],
-    capabilities: ["CAPABILITIES", "能力接入"],
+    settings: ["SETTINGS", "设置"],
     overview: ["OVERVIEW", "首页"],
     projects: ["PROJECTS", "项目"],
     project: ["PROJECT / FLOW", "项目工作台"],
@@ -434,6 +445,66 @@
     }).join("");
   }
 
+  // 统一五步流程与小步骤（数据来自 /api/projects/<id> 的 workflow 字段）。
+  // 大步骤沿用固定 5 步；视频「制作」下固定展示 3.1 台本制作 … 3.6 成片。
+  const WORKFLOW_STATE_LABEL = { done: "已完成", current: "当前阶段", todo: "待开始", blocked: "需先处理" };
+  function workflowStateOf(value) {
+    return ["done", "current", "todo", "blocked"].includes(value) ? value : "todo";
+  }
+
+  function workflowSubstepHtml(substep) {
+    const state = workflowStateOf(substep?.state);
+    const glyph = state === "done" ? icon("check") : state === "blocked" ? icon("alert-triangle") : esc(substep?.code || "");
+    return `<li class="wf-substep wf-substep--${esc(state)}">
+      <span class="wf-substep-node">${glyph}</span>
+      <span class="wf-substep-copy">
+        <span class="wf-substep-title"><strong>${esc(substep?.code || "")} ${esc(substep?.label || "")}</strong><em>${esc(substep?.state_label || WORKFLOW_STATE_LABEL[state] || state)}</em></span>
+        <span class="wf-substep-summary">${esc(substep?.summary || "")}</span>
+      </span>
+    </li>`;
+  }
+
+  function workflowStagesHtml(workflow, currentLabel = "") {
+    const stages = Array.isArray(workflow?.stages) ? workflow.stages : [];
+    if (!stages.length) return "";
+    const activeFound = stages.findIndex((stage) => ["current", "blocked"].includes(workflowStateOf(stage?.state)));
+    const activeIndex = activeFound >= 0 ? activeFound : stages.length - 1;
+    const steps = stages.map((stage, index) => {
+      const state = workflowStateOf(stage?.state);
+      const substeps = Array.isArray(stage?.substeps) ? stage.substeps : [];
+      const doneCount = substeps.filter((substep) => substep?.state === "done").length;
+      const glyph = state === "done" ? icon("check") : state === "blocked" ? icon("alert-triangle") : String(index + 1);
+      const substepHint = substeps.length ? ` · 小步骤 ${doneCount}/${substeps.length}` : "";
+      const stateText = `${stage?.state_label || WORKFLOW_STATE_LABEL[state] || state}${substepHint}`;
+      return `<li class="wf-step wf-step--${esc(state)}" title="${esc(`${stage?.label || ""}：${stateText}`)}"${state === "current" ? ' aria-current="step"' : ""}>
+        <span class="wf-step-node">${glyph}</span>
+        <span class="wf-step-label">${index + 1}. ${esc(stage?.short_label || stage?.label || "")}</span>
+        <span class="wf-step-state">${esc(stateText)}</span>
+      </li>`;
+    }).join("");
+    const details = stages.map((stage, index) => {
+      const state = workflowStateOf(stage?.state);
+      const substeps = Array.isArray(stage?.substeps) ? stage.substeps : [];
+      const doneCount = substeps.filter((substep) => substep?.state === "done").length;
+      const stateText = `${stage?.state_label || WORKFLOW_STATE_LABEL[state] || state}${substeps.length ? ` · ${doneCount}/${substeps.length} 小步` : ""}`;
+      return `<details class="wf-stage-detail wf-stage-detail--${esc(state)}"${index === activeIndex ? " open" : ""}>
+        <summary>
+          <span class="wf-detail-index">${index + 1}</span>
+          <strong>${esc(stage?.label || "")}</strong>
+          <span class="wf-detail-state">${esc(stateText)}</span>
+          ${icon("chevron-down")}
+        </summary>
+        <p class="wf-detail-summary">${esc(stage?.summary || "")}</p>
+        ${substeps.length ? `<ol class="wf-substeps">${substeps.map(workflowSubstepHtml).join("")}</ol>` : ""}
+      </details>`;
+    }).join("");
+    return `<div class="stage-block stage-block--flow workflow-flow">
+      <div class="overline">五步流程 <span class="stage-current-label">${esc(currentLabel || workflow?.project?.status || "")}</span></div>
+      <ol class="wf-steps" aria-label="五步流程">${steps}</ol>
+      <div class="wf-stage-details">${details}</div>
+    </div>`;
+  }
+
   const WORK_LABEL = {
     generate: "正在重新生成脚本",
     produce: "正在制作成片",
@@ -572,6 +643,20 @@
         since: m.activity.since,
         href: projectId ? `#/projects/${encodeURIComponent(projectId)}` : "#/mandates",
       });
+    }
+    if (typeof AGENTS_STATE !== "undefined") {
+      for (const project of AGENTS_STATE.overview?.projects || []) {
+        const activity = project.activity;
+        if (!activity?.running) continue;
+        items.push({
+          source: "team",
+          projectId: project.id,
+          title: project.title || "项目",
+          label: activity.label || "智能体正在处理",
+          since: activity.since,
+          href: `#/agents/projects/${encodeURIComponent(project.id)}`,
+        });
+      }
     }
     return items;
   }
@@ -892,10 +977,18 @@
       try { return decodeURIComponent(part); } catch (_) { return part; }
     });
     if (parts[0] === "projects" && parts[1]) return { view: "project", id: parts[1] };
+    if (parts[0] === "agents") {
+      if (parts[1] === "teams") return { view: "agents", tab: "teams", id: parts[2] || null };
+      if (parts[1] === "projects" && parts[2]) return { view: "agents", tab: "board", id: parts[2] };
+      return { view: "agents", tab: "board", id: null };
+    }
     if (parts[0] === "image-text") return { view: "image-text", id: parts[1] || null };
     if (parts[0] === "tikhub") return { view: "douyin-data", tab: "external" };
     if (parts[0] === "interest-cards") return parts[1] ? { view: "interest-cards", id: parts[1] } : { view: "interest-cards" };
-    if (["projects", "accounts", "douyin-data", "interest-cards", "knowledge", "assets", "publications", "mandates", "settings", "capabilities"].includes(parts[0])) return { view: parts[0] };
+    // 旧的「能力接入」入口收敛到设置页的「生成与工具」。
+    if (parts[0] === "capabilities") return { view: "settings", tab: "generation" };
+    if (parts[0] === "settings") return { view: "settings", tab: parts[1] || null };
+    if (["projects", "accounts", "douyin-data", "interest-cards", "knowledge", "assets", "publications", "mandates"].includes(parts[0])) return { view: parts[0] };
     if (parts[0] === "trash") return { view: "trash" };
     return { view: "overview" };
   }
@@ -979,6 +1072,8 @@
         await loadDetail(route.id, { silent: true, keepPreflight: true });
       } else if (route.view === "interest-cards") {
         await loadInterestCardsPage();
+      } else if (route.view === "agents") {
+        await agentsRoute(route);
       } else {
         render();
       }
@@ -997,6 +1092,9 @@
     const route = parseRoute();
     const previous = STATE.route;
     STATE.route = route;
+    if (route.view === "settings" && route.tab && typeof settingsTabs !== "undefined" && settingsTabs.some((item) => item.id === route.tab)) {
+      settingsUI.tab = route.tab;
+    }
     if (route.view === "image-text" && route.id) {
       try { STATE.imageTextProject = await api(`/api/content/projects/image_text/${encodeURIComponent(route.id)}`); }
       catch (error) { STATE.imageTextProject = null; toast(error.message || String(error), "error"); }
@@ -1009,6 +1107,12 @@
     if (route.view === "interest-cards") {
       await loadInterestCardsPage();
       if (STATE.route !== route) return;
+    }
+    if (route.view === "agents") {
+      STATE.detail = null;
+      STATE.detailError = null;
+      await agentsRoute(route);
+      return;
     }
     if (route.view === "projects") {
       // 统一项目列表可能在别的内容工作区被改变（拉取 / 校验 / 提交），每次进入都刷新。
@@ -1087,6 +1191,11 @@
     const countPublications = $("#nav-count-publications");
     const contentTotal = STATE.contentList?.projects?.length ?? STATE.projects.length;
     if (countProjects) countProjects.textContent = contentTotal ? String(contentTotal) : "";
+    const countAgents = $("#nav-count-agents");
+    if (countAgents) {
+      const running = typeof AGENTS_STATE !== "undefined" ? Number(AGENTS_STATE.overview?.stats?.running || 0) : 0;
+      countAgents.textContent = running > 0 ? String(running) : "";
+    }
     if (countAccounts) countAccounts.textContent = (summary.accounts || []).length ? String(summary.accounts.length) : "";
     if (countAssets) countAssets.textContent = String(STATE.assets.length + STATE.knowledge.length || "");
     if (countKnowledge) countKnowledge.textContent = STATE.knowledge.length ? String(STATE.knowledge.length) : "";
@@ -1201,12 +1310,12 @@
       case "accounts": root.innerHTML = renderAccounts(); break;
       case "douyin-data": root.innerHTML = renderDouyinData(); break;
       case "interest-cards": root.innerHTML = renderInterestCards(); break;
+      case "agents": root.innerHTML = renderAgents(); break;
       case "image-text": root.innerHTML = renderImageText(); break;
       case "knowledge": root.innerHTML = libraryTabs("knowledge") + renderKnowledge(); break;
       case "assets": root.innerHTML = libraryTabs("assets") + renderAssets(); break;
       case "mandates": root.innerHTML = renderMandates(); break;
       case "settings": root.innerHTML = renderSettings(); break;
-      case "capabilities": root.innerHTML = renderCapabilities(); break;
       case "publications": root.innerHTML = renderPublications(); break;
       default: root.innerHTML = renderOverview();
     }
@@ -1261,7 +1370,7 @@
         ${note}
         <div class="hero-actions"><a class="btn btn-primary" href="${href}">${esc(action)}${icon("arrow-right")}</a><button class="btn btn-hero-ghost" type="button" data-action="new-project">${icon("plus")}新建视频</button></div></div>
         <div class="resume-side"><a href="#/mandates">${icon("aperture")}<span>AI 委托<small>${esc(mandateSideSummary())}</small></span>${icon("arrow-right")}</a>
-        <a href="#/settings">${icon("audio")}<span>模型与配音<small>${esc(providerSummary())}</small></span>${icon("arrow-right")}</a></div></section>`;
+    <a href="#/settings/channels">${icon("plug")}<span>模型渠道<small>${esc(providerSummary())}</small></span>${icon("arrow-right")}</a></div></section>`;
     }
     const bars = Array.from({ length: 28 }, () => '<span class="hc-bar"></span>').join("");
     return `<section class="hero" aria-labelledby="hero-title">
@@ -1411,13 +1520,13 @@
     const noProjects = !STATE.projects.length;
     const rows = [];
     if (!engineOk) {
-      rows.push({ label: "媒体引擎", state: "未就绪", detail: `${engine?.detail || "未检测到 FFmpeg / FFprobe。"} 可以一键下载并校验到当前工作区（约 170–180 MB），也可以自行安装后在「设置 → 引擎与字体」指定路径。`, href: "#/settings", cta: "手动指定路径", install: true });
+    rows.push({ label: "媒体引擎", state: "未就绪", detail: `${engine?.detail || "未检测到 FFmpeg / FFprobe。"} 可以一键下载并校验到当前工作区（约 170–180 MB），也可以自行安装后在「设置 → 视频工具与字体」指定路径。`, href: "#/settings/engine", cta: "手动指定路径", install: true });
     }
     if (noProjects && providers.ai === "builtin") {
-      rows.push({ label: "脚本模型", state: "离线提纲", detail: "当前是内置离线提纲：只给结构，不会针对题目写正文。想直接生成完整脚本，请在设置里选择「AI 写脚本（OpenAI 兼容）」或本机 CLI。", href: "#/settings", cta: "配置脚本模型" });
+    rows.push({ label: "脚本模型", state: "离线提纲", detail: "当前是内置离线提纲：只给结构，不会针对题目写正文。想直接生成完整脚本，请在设置里添加模型渠道或改用本机 CLI。", href: "#/settings/channels", cta: "配置模型渠道" });
     }
     if (noProjects && providers.tts === "system") {
-      rows.push({ label: "配音", state: "系统离线语音", detail: "当前用 Windows 系统语音，适合离线试跑；发布前建议在设置里试听，视效果改用在线配音。", href: "#/settings", cta: "查看配音设置" });
+    rows.push({ label: "配音", state: "系统离线语音", detail: "当前用 Windows 系统语音，适合离线试跑；发布前建议在设置里试听，视效果改用在线配音。", href: "#/settings/tts", cta: "查看配音设置" });
     }
     if (!rows.length) return "";
     return `<section class="panel first-run" aria-label="开始前检查">
@@ -1684,7 +1793,7 @@
       </div>
       <p class="rework-foot">${aiReady
         ? `${icon("aperture")}<span>会调用「${esc(provider)}」参考上一版脚本改写，再重新配音与制作，可能产生模型和配音费用；完成后停下等你重新审核，不会自动发布。</span>`
-        : `${icon("info")}<span>当前写作使用「${esc(provider)}」，它不会理解退回意见，所以这里不提供自动改写。要自动改写，请到 <a class="text-link" href="#/settings">模型与配音</a> 选择在线模型或本机 Agent；也可以直接手动编辑脚本。</span>`}</p>
+        : `${icon("info")}<span>当前写作使用「${esc(provider)}」，它不会理解退回意见，所以这里不提供自动改写。要自动改写，请到 <a class="text-link" href="#/settings/channels">模型渠道</a> 启用大模型并切换脚本写作方式，或改用本机 Agent；也可以直接手动编辑脚本。</span>`}</p>
     </section>`;
   }
 
@@ -2211,6 +2320,8 @@
         : "");
     const voiceHtml = !operation && !busy ? productionVoicePanel(project) : "";
     const dangerTone = rejected || attention?.tone === "danger";
+    const workflowHtml = workflowStagesHtml(STATE.detail?.workflow, flow);
+    const legacyFlowHtml = `<div class="stage-block stage-block--flow"><div class="overline">四阶段流程 <span class="stage-current-label">${esc(flow)}</span></div><div class="stage-track stage-track--four" aria-label="四阶段流程">${flowTrack(project, publications)}</div></div>`;
     return `<div class="detail-page">
       <div class="detail-topline"><a class="back-link" href="#/projects">${icon("arrow-left")}全部项目</a><span class="detail-updated">${icon("clock")}${esc(fmtDate(project.updated_at))}<span class="meta-dot">·</span><span class="code-chip">${esc(project.id)}</span></span></div>
       <div class="detail-workspace">
@@ -2246,7 +2357,7 @@
             <button class="supply-chip" type="button" data-action="filter-assets-for-project" data-id="${esc(project.id)}">${icon("assets")}<span>本项目可用素材</span><strong>${assetsAvailableForProject(project).length}</strong>${icon("arrow-right")}</button>
             <button class="supply-chip" type="button" data-action="knowledge-for-project" data-id="${esc(project.id)}">${icon("document")}<span>适用知识卡片</span><strong>${knowledgeAvailableForProject(project).length}</strong>${icon("arrow-right")}</button>
           </div>
-          <div class="stage-block stage-block--flow"><div class="overline">四阶段流程 <span class="stage-current-label">${esc(flow)}</span></div><div class="stage-track stage-track--four" aria-label="四阶段流程">${flowTrack(project, publications)}</div></div>
+          ${workflowHtml || legacyFlowHtml}
           ${quietActions}
           <details class="story-details"><summary>${icon("document")}作品文案与制作参数</summary><div class="story-body"><p>${esc(description)}</p>${tags ? `<div class="tag-row">${tags}</div>` : ""}<div class="story-meta"><span>主题：${esc(project.topic || "未填写")}</span>${project.direction ? `<span>方向：${esc(directionForProject(project))}</span>` : ""}<span>脚本来源：${esc(generation)}</span><span>项目 ID：${esc(project.id)}</span></div></div></details>
           ${sourcesDetailsHtml(script)}
@@ -4079,7 +4190,7 @@
 
     // Settings are saved one section at a time. Keep drafts out of persistent browser storage.
   const settingsUI = {
-    saved: null, drafts: {}, loading: false, loadError: "", saving: "", jump: "",
+    saved: null, drafts: {}, loading: false, loadError: "", saving: "", jump: "", tab: "channels", channels: null,
     text: "清晨六点，海边的第一班渡轮准时靠岸。今天，我们从这里出发。",
     preview: null, previewing: false, previewError: "", diagnosing: false, voiceJob: null, jobBusy: false, jobNotice: "", jobReply: "",
     savedVoices: {},
@@ -4087,10 +4198,23 @@
     // test of the draft values, never auto-saved and never persisted.
     probe: null, probing: false, probeSeq: 0,
   };
-  const settingsTitles = { ai: "脚本写作", tts: "配音", engine: "视频工具与字体", integrations: "渠道与数据源" };
+  const settingsTabs = [
+    { id: "channels", label: "模型渠道", icon: "plug" },
+    { id: "ai", label: "脚本写作", icon: "pen" },
+    { id: "tts", label: "配音", icon: "audio" },
+    { id: "generation", label: "生成与工具", icon: "aperture" },
+    { id: "integrations", label: "渠道与数据源", icon: "link" },
+    { id: "workspace", label: "本机工作区", icon: "folder" },
+    { id: "engine", label: "视频工具与字体", icon: "terminal" },
+    { id: "about", label: "关于与更新", icon: "info" },
+  ];
+  const settingsTitles = {
+    channels: "模型渠道", ai: "脚本写作", tts: "配音", generation: "生成与工具",
+    integrations: "渠道与数据源", workspace: "本机工作区", engine: "视频工具与字体", about: "关于与更新",
+  };
   const settingsProviders = {
-    ai: { builtin: "生成提纲 · 离线", openai: "AI 写脚本 · 兼容 OpenAI", cli: "本机写作工具" },
-    tts: { volc: "豆包语音 · 火山引擎", system: "Windows 系统语音 · 离线", jianying: "剪映配音 · 实验性（消耗剪映积分）", openai: "在线配音 · 兼容 OpenAI", cli: "本机配音工具", silence: "不配音 · 预览画面" },
+    ai: { builtin: "离线提纲（不调用模型）", openai: "模型渠道（自动降级）", cli: "本机写作工具" },
+    tts: { volc: "豆包语音（渠道）", system: "Windows 系统语音 · 离线", jianying: "剪映配音 · 实验性（消耗剪映积分）", openai: "在线配音（渠道）", cli: "本机配音工具", silence: "不配音 · 预览画面" },
   };
 
   function settingsSection(section) {
@@ -4123,6 +4247,29 @@
   function settingsProvider(section) {
     const configured = settingsSection(section).cli?.configured;
     const current = settingsValue(section, "provider");
+    if (section === "tts") {
+      const speech = (settingsUI.channels?.channels || []).find((channel) => channel.enabled && channel.speech && channel.speech.enabled);
+      if (speech) {
+        const saved = settingsSection("tts").provider;
+        const engine = speech.speech.protocol === "volc" ? "volc" : "openai";
+        const channelValue = ["openai", "volc"].includes(saved) ? saved : engine;
+        const inChannelMode = current === "openai" || current === "volc";
+        const rows = [
+          ["channel", channelValue, "模型渠道（自动降级）", inChannelMode],
+          ["system", "system", "Windows 系统语音 · 离线", current === "system"],
+          ["jianying", "jianying", "剪映配音 · 实验性（消耗剪映积分）", current === "jianying"],
+          ["cli", "cli", "本机配音工具", current === "cli"],
+          ["silence", "silence", "不配音 · 预览画面", current === "silence"],
+        ];
+        const choices = rows.map(([key, value, label, selected]) => {
+          const missing = value === "cli" && !configured;
+          return `<option value="${value}"${selected ? " selected" : ""}${missing ? " disabled" : ""}>${label}${missing ? "（需先在本机配置）" : ""}</option>`;
+        }).join("");
+        const known = inChannelMode || ["system", "jianying", "cli", "silence"].includes(current);
+        return `<div class="field"><label class="field-label" for="settings-tts-provider">语音来源</label>
+          <div class="select-wrap"><select class="select-input" required name="provider" id="settings-tts-provider">${known ? choices : `<option value="" selected disabled>请选择语音来源</option>${choices}`}</select>${icon("chevron-down", "select-chevron")}</div></div>`;
+      }
+    }
     const choices = Object.entries(settingsProviders[section]).map(([value, label]) => {
       const missing = value === "cli" && !configured;
       return `<option value="${value}"${current === value ? " selected" : ""}${missing ? " disabled" : ""}>${label}${missing ? "（需先在本机配置）" : ""}</option>`;
@@ -4146,42 +4293,63 @@
         <div class="settings-secret-row"><input class="text-input" type="password" id="settings-${section}-secret" data-settings-secret autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key（不会显示，不写进配置）"><button type="button" class="btn btn-secondary btn-sm" data-action="settings-secret-save" data-section="${section}">保存密钥</button><button type="button" class="btn btn-ghost btn-sm" data-action="settings-secret-clear" data-section="${section}">清除已存密钥</button></div></div></div></details>`;
   }
 
+  function settingsChannelSummaryCard(kind) {
+    const view = settingsUI.channels;
+    const channels = view?.channels || [];
+    const order = kind === "llm" ? (view?.llm_order || []) : (view?.speech_order || []);
+    const label = kind === "llm" ? "大模型" : "语音合成";
+    const chips = channels.filter((channel) => channel[kind]).map((channel) => {
+      const status = channel[`${kind}_status`] || {};
+      return `<span class="channel-cap-chip is-${status.ready ? "ready" : "warn"}"><i></i>${esc(channel.name || channel.id)}${status.ready ? "" : ` · ${esc(status.configured ? "未找到密钥" : "待补齐")}`}</span>`;
+    }).join("");
+    const hasDeclared = channels.some((channel) => channel[kind]);
+    const hint = !hasDeclared
+      ? `还没有配置${label}渠道，请先到「模型渠道」添加并启用。`
+      : order.length
+        ? `调用顺序：${order.join(" → ")}${view?.fallback ? "（失败时自动降级）" : "（自动降级已关闭）"}`
+        : `已声明${label}能力，但没有启用的渠道。`;
+    return `<div class="channel-mode-card">
+      <div class="channel-mode-head"><strong>${icon(kind === "llm" ? "plug" : "audio")}${label}渠道</strong>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="settings-tab" data-tab="channels">管理模型渠道${icon("arrow-right")}</button></div>
+      <p class="field-hint">${esc(hint)}</p>
+      ${chips ? `<div class="channel-caps">${chips}</div>` : ""}
+    </div>`;
+  }
+
   function settingsModelFields(section) {
     const provider = settingsValue(section, "provider");
     const timeout = settingsInput(section, "timeout_secs", "请求超时（秒）", 'type="number" required min="1" max="3600"');
     let fields = "";
-    if (provider === "openai") fields = settingsApiFields(section);
-    if (provider === "cli") fields = `<p class="settings-hint">使用本机已配置的工具。如需更换，请修改本机配置文件。本机写作工具不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
     if (section === "ai") {
-      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请选「AI 写脚本」。内置提纲是离线模板，不是语言模型，也不能用于 AI 策略生成（AI 策略需要支持工具调用的 OpenAI 兼容模型）。</p>`;
-      if (provider === "openai") {
-        const efforts = [["", "跟随模型"], ["none", "关闭思考"], ["minimal", "最低"], ["low", "低"], ["medium", "中"], ["high", "高"]];
-        const effort = String(settingsValue("ai", "reasoning_effort") || "");
-        const thinking = Boolean(effort && effort !== "none");
-        const choices = efforts.map(([value, label]) => `<option value="${value}"${value === effort ? " selected" : ""}>${label}</option>`).join("");
-        const temperature = settingsInput("ai", "temperature", "温度（0–2）", `type="number" required min="0" max="2" step="0.01"${thinking ? " disabled" : ""}`);
-        const sendTemp = Boolean(settingsValue("ai", "send_temperature")) && !thinking;
-        fields += `<div class="field-grid"><div class="field"><label class="field-label" for="settings-ai-reasoning_effort">思考强度</label><div class="select-wrap"><select class="select-input" name="reasoning_effort" id="settings-ai-reasoning_effort">${choices}</select>${icon("chevron-down", "select-chevron")}</div></div>${timeout}</div>
-          <div class="field-grid">${temperature}<label class="settings-switch settings-temp-switch"><input type="checkbox" name="send_temperature" id="settings-ai-send_temperature"${sendTemp ? " checked" : ""}${thinking ? " disabled" : ""}><span><strong>发送温度参数</strong><small>${thinking ? "当前启用了思考强度，不发送温度。" : "关闭则交给模型默认；温度为 0 更稳定，提高会更发散。"}</small></span></label></div>
-          <p class="field-hint">不确定模型是否支持思考强度时，选「跟随模型」。生成脚本会把创作内容发给所选服务，可能计费。</p>`;
+      if (provider === "builtin") return `<p class="settings-hint">小芽会先列出提纲，你可以在项目里接着写。想直接生成完整脚本，请把脚本写作改为「模型渠道」或「本机写作工具」。内置提纲是离线模板，不是语言模型，也不能用于 AI 策略生成。</p>`;
+      if (provider === "cli") {
+        return `<p class="settings-hint">使用本机已配置的工具。本机写作工具不能用于 AI 策略生成（AI 策略需要支持工具调用的大模型渠道）。</p>
+          <div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
+          <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>`;
       }
-      return `${fields}<div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
-        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>${provider === "openai" ? settingsAiProbeHtml() : ""}`;
+      return `${settingsChannelSummaryCard("llm")}<p class="settings-hint">模型名称、上下文窗口、最大输出、温度、思考强度与密钥都在「模型渠道」中按渠道保存；这里只保留写作偏好。修改渠道后，下一次生成、预审与委托立即生效。</p>
+        <div class="field"><label class="field-label" for="settings-ai-extra_instructions">写作偏好 <span class="field-opt">选填</span></label>
+        <textarea class="text-area" name="extra_instructions" id="settings-ai-extra_instructions" rows="3" placeholder="例如：用短句，先说结论，再给两个例子。">${esc(settingsValue("ai", "extra_instructions"))}</textarea></div>${settingsAiProbeHtml()}`;
     }
+    const speechChannels = (settingsUI.channels?.channels || []).filter((channel) => channel.speech);
     if (provider === "system") {
       const voices = settingsSection("tts").system_voices || [];
       fields += `<div>${settingsInput("tts", "voice", "本机音色", "", "留空使用系统默认语音", voices)}
         <p class="field-hint">${voices.length ? `检测到 ${voices.length} 个系统音色。清空后可重新选择或使用系统默认语音。` : "未检测到可用的 Windows 系统语音，请安装语音包后重新检测。"}</p></div>
         <div class="field-grid">${settingsInput("tts", "rate", "语速（−10 至 10）", 'type="number" required min="-10" max="10"')}${timeout}</div>`;
-    } else if (provider === "openai") {
-      const voices = ["alloy", "nova", "coral", "ash", "echo", "fable", "onyx", "sage", "shimmer", "verse"];
-      fields += `<div class="field-grid">${settingsInput("tts", "voice", "音色 ID", "required", "选择或输入音色", voices)}${timeout}</div>
-        <p class="settings-hint">请填写服务商支持的音色 ID。保存后，试听和制作会将文案发送给该服务，可能计费。</p>`;
     } else if (provider === "jianying") {
       const allowed = settingsSection("integrations").jianying_allow_write_tools;
       fields = `<div class="safety-callout">${icon("sparkles")}<div><strong>由剪映桌面助手完成配音</strong><p>小芽新建独立草稿，把整篇口播交给剪映做文本朗读，再导出音频给小芽使用。每次重新生成约需 10–60 秒，可能消耗剪映积分。请保留剪映客户端已登录，勿在剪映中切换到其他草稿。</p></div></div>
         <div>${settingsInput("tts", "voice", "音色偏好（选填）", "", "例如：温柔女声；留空由剪映自动挑选")}
-        <p class="field-hint">不是完整音色库：只把偏好交给剪映助手，实际采用的音色与是否可用以剪映回执为准。${allowed ? "" : "当前未允许剪映写入，生成会失败；请在下方「应用连接」开启写入。"}</p></div>`;
+        <p class="field-hint">不是完整音色库：只把偏好交给剪映助手，实际采用的音色与是否可用以剪映回执为准。${allowed ? "" : "当前未允许剪映写入，生成会失败；请在「渠道与数据源」开启写入。"}</p></div>`;
+    } else if (provider === "silence") {
+      fields = `<p class="settings-hint">仅用于预演画面和字幕，成片没有人声。</p>`;
+    } else if (speechChannels.length) {
+      fields += `${settingsChannelSummaryCard("speech")}<p class="settings-hint">语音的模型、音色、语速与密钥在「模型渠道」的语音合成能力中配置；修改渠道后，下一次试听或制作立即生效。</p>`;
+    } else if (provider === "openai") {
+      const voices = ["alloy", "nova", "coral", "ash", "echo", "fable", "onyx", "sage", "shimmer", "verse"];
+      fields += `${settingsApiFields("tts")}<div class="field-grid">${settingsInput("tts", "voice", "音色 ID", "required", "选择或输入音色", voices)}${timeout}</div>
+        <p class="settings-hint">还没有语音合成渠道：在这里保存后会创建「默认渠道」的语音能力。请填写服务商支持的音色 ID，试听和制作可能计费。</p>`;
     } else if (provider === "volc") {
       const saved = settingsSection("tts");
       const defaults = saved.volc_defaults || {};
@@ -4190,13 +4358,11 @@
           <p class="field-hint"><span data-key-status${known && saved.provider === 'volc' ? "" : " hidden"}>${saved.key_present ? "已找到豆包密钥，尚未联网验证。" : "未找到豆包密钥。"}</span>${defaults.legacy_available ? "可沿用本机已有的豆包配置。" : ""}只填变量名，勿粘贴密钥。</p></div>
         <div class="field-grid">${settingsInput("tts", "model", "资源 ID（2.0 / 3.0）", "required", defaults.resource_id || "seed-tts-3.0")}${settingsInput("tts", "voice", "豆包音色 ID", "required", defaults.speaker || "zh_female_vv_uranus_bigtts")}</div>
         <div class="field-grid">${settingsInput("tts", "rate", "语速（−5 至 10）", 'type="number" required min="-5" max="10"')}${timeout}</div>
-        <p class="field-hint">0 为原速，每调一格改变 10%。</p>
-        <p class="settings-hint">试听和制作会将文案发给豆包，可能计费。</p>`;
-    } else if (provider === "silence") {
-      fields = `<p class="settings-hint">仅用于预演画面和字幕，成片没有人声。</p>`;
+        <p class="field-hint">0 为原速，每调一格改变 10%。试听和制作会将文案发给豆包，可能计费。</p>`;
     }
     return `${fields}<details class="settings-extra"><summary>分镜时长与停顿</summary><div class="field-grid">${settingsInput("tts", "min_scene_secs", "每个镜头至少（秒）", 'type="number" required min="0.5" max="30" step="any"')}
-      ${settingsInput("tts", "trailing_silence_ms", "镜头末尾停顿（毫秒）", 'type="number" required min="0" max="5000"')}</div></details>`;
+      ${settingsInput("tts", "trailing_silence_ms", "镜头末尾停顿（毫秒）", 'type="number" required min="0" max="5000"')}</div>
+      <div class="field-grid">${settingsInput("tts", "partner_voice", "提问角色音色（选填）", "", "仅用于标记为由提问角色讲述的分镜；填当前配音渠道支持的音色名，留空则与主讲相同")}</div></details>`;
   }
 
   function settingsEngineFields() {
@@ -4377,7 +4543,7 @@
     const ready = settingsUI.saved[`${section}_ready`];
     const provider = settingsSection(section).provider;
     const test = ["builtin", "silence"].includes(provider);
-    const label = { builtin: "离线提纲", silence: "无声", openai: "已找到密钥", volc: "已找到密钥", cli: "已找到工具", system: "已找到音色" }[provider] || "已设置";
+    const label = { builtin: "离线提纲", silence: "无声", openai: "模型渠道", volc: "豆包语音", cli: "已找到工具", system: "已找到音色", jianying: "剪映配音" }[provider] || "已设置";
     const badge = model ? `<span class="status-badge status-${!ready ? "error" : test ? "warning" : "ready"}" data-saved-badge${dirty ? " hidden" : ""}>${ready ? label : "待配置"}</span>` : "";
     const fields = model ? `${settingsProvider(section)}<div class="settings-fields" data-provider-fields>${settingsModelFields(section)}</div>`
       : section === "engine" ? settingsEngineFields() : settingsIntegrationFields();
@@ -4394,25 +4560,64 @@
       </form>${section === "tts" ? settingsAudition() : ""}</section>`;
   }
 
-  function renderSettings() {
-    if (!settingsUI.saved && !settingsUI.loading && !settingsUI.loadError) loadSettings();
-    const header = `<div class="page-head"><div class="page-head-copy">
-      <h1 class="page-title">创作设置</h1><p class="page-desc">脚本和配音分别保存，下次制作时生效。已有成片保持原样。</p></div>
-      <div class="page-actions"><button type="button" class="btn btn-secondary" data-action="health-details">${icon("shield")}检查与修复</button></div></div>`;
-    if (settingsUI.loadError) return `${header}<div class="form-alert" role="alert">${esc(settingsUI.loadError)}<button type="button" class="btn btn-secondary btn-sm" data-action="settings-reload">重新读取</button></div>`;
-    if (!settingsUI.saved) return `${header}<div class="state-card" role="status"><span class="spinner spinner-lg"></span>正在读取本机配置…</div>`;
-    const extra = settingsUI.saved.engine_warning || settingsUI.drafts.engine || settingsUI.drafts.integrations || settingsUI.advanced;
-    return `${header}<div class="settings-columns">${settingsForm("ai")}${settingsForm("tts")}</div>
-      <details class="settings-more settings-extra" id="settings-more"${extra ? ' open' : ''}>
-        <summary>更多设置 · 剪辑/发布/数据源渠道、视频工具、字体</summary>
-        <div class="settings-columns">${settingsForm("integrations")}${settingsForm("engine")}</div>
-        <p class="settings-path">${icon("folder")}<span>本机配置 · <code>${esc(settingsUI.saved.config_path)}</code></span></p>
-      </details>${renderUpdatePanel()}`;
+  function renderWorkspaceSettings() {
+    const ws = STATE.summary?.workspace || {};
+    const name = ws.name || "我的视频工作室";
+    const root = ws.root || "";
+    const accountCount = (STATE.summary?.accounts || []).length;
+    return `<section class="panel settings-panel" id="settings-workspace" tabindex="-1">
+      <div class="panel-head"><div><span class="panel-kicker">LOCAL WORKSPACE</span><h2 class="panel-title">本机工作区</h2></div></div>
+      <div class="panel-body settings-fields">
+        <p class="settings-hint">${icon("folder")}<span><strong>本机工作区</strong>是这台电脑上保存项目、素材、知识库、抖音账号资料和模型渠道配置的文件夹。无需注册或登录云账号即可使用，数据保存在你本机。</span></p>
+        <div class="workspace-info-card">
+          <div class="workspace-info-row"><span>当前工作区</span><strong>${esc(name)}</strong></div>
+          <div class="workspace-info-row"><span>本机路径</span><code>${esc(root || "未读取到路径")}</code></div>
+          <div class="workspace-info-row"><span>工作区内的账号</span><strong>${accountCount ? `${accountCount} 个抖音账号资料` : "还没有抖音账号"}</strong></div>
+          <div class="workspace-info-row"><span>版本</span><strong>小芽 ${esc(STATE.summary?.product?.version || "")}</strong></div>
+        </div>
+        <div class="workspace-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-action="choose-workspace">${icon("folder")}更换工作区…</button>
+          <a class="btn btn-secondary btn-sm" href="#/accounts">${icon("douyin")}管理抖音账号</a>
+        </div>
+        <p class="field-hint">更换工作区会打开并重启应用，切换到另一个文件夹里的项目与配置；原工作区数据不会被删除。</p>
+        <div class="workspace-note">
+          <strong>工作区和账号是什么关系？</strong>
+          <p>工作区是本机资料仓库，抖音账号是保存在其中的身份资料，两者不是一一绑定关系：一个工作区可以保存多个抖音账号，项目、素材和知识库还可以按账号划分适用范围。切换或扫码登录另一个抖音账号不会切换工作区；只有更换工作区才会更换整套资料。</p>
+          <p>所以工作区入口放在设置里统一管理，账号继续在「抖音」页扫码绑定或切换即可。</p>
+        </div>
+        <p class="settings-path">${icon("folder")}<span>配置文件 · <code>${esc(settingsUI.saved?.config_path || "")}</code></span></p>
+      </div>
+    </section>`;
   }
 
-  document.addEventListener('toggle', event => {
-    if (event.target.id === 'settings-more' && event.target.isConnected) settingsUI.advanced = event.target.open;
-  }, true);
+  function renderSettings() {
+    if (!settingsUI.saved && !settingsUI.loading && !settingsUI.loadError) loadSettings();
+    const route = parseRoute();
+    if (route.view === "settings" && route.tab && settingsTabs.some((item) => item.id === route.tab)) settingsUI.tab = route.tab;
+    const tab = settingsTabs.some((item) => item.id === settingsUI.tab) ? settingsUI.tab : "channels";
+    settingsUI.tab = tab;
+    const header = `<div class="page-head"><div class="page-head-copy">
+      <h1 class="page-title">设置</h1><p class="page-desc">模型渠道、脚本与配音、工具与工作区都在这里管理。</p></div>
+      <div class="page-actions"><button type="button" class="btn btn-secondary" data-action="health-details">${icon("shield")}检查与修复</button></div></div>`;
+    const nav = `<nav class="settings-nav" aria-label="设置分类">${settingsTabs.map((item) => `<button type="button" class="settings-nav-item${item.id === tab ? " is-active" : ""}" data-action="settings-tab" data-tab="${item.id}"${item.id === tab ? ' aria-current="page"' : ""}>${icon(item.icon)}<span>${esc(item.label)}</span></button>`).join("")}</nav>`;
+    const shell = (content, loading = false) => `${header}<div class="settings-layout">${nav}<div class="settings-content" id="settings-content" tabindex="-1">${loading ? `<div class="state-card" role="status"><span class="spinner spinner-lg"></span>${esc(content)}</div>` : content}</div></div>`;
+    if (settingsUI.loadError) return shell(`<div class="form-alert" role="alert">${esc(settingsUI.loadError)}<button type="button" class="btn btn-secondary btn-sm" data-action="settings-reload">重新读取</button></div>`);
+    if (!settingsUI.saved) return shell("正在读取本机配置…", true);
+    let content = "";
+    switch (tab) {
+      case "channels": content = renderChannelsTab(); break;
+      case "ai": content = settingsForm("ai"); break;
+      case "tts": content = settingsForm("tts"); break;
+      case "generation": content = renderCapabilities(); break;
+      case "integrations": content = settingsForm("integrations"); break;
+      case "workspace": content = renderWorkspaceSettings(); break;
+      case "engine": content = settingsForm("engine"); break;
+      case "about": content = renderUpdatePanel(); break;
+      default: content = renderChannelsTab();
+    }
+    return shell(content);
+  }
+
   document.addEventListener('invalid', event => {
     if (event.target.closest('form[data-settings]')) {
       for (let node = event.target.parentElement; node; node = node.parentElement) {
@@ -4423,13 +4628,30 @@
 
   function jumpToSettings() {
     if (!settingsUI.jump) return;
-    const target = $(`#settings-${settingsUI.jump}`);
-    if (!target) return;
+    const section = settingsUI.jump;
     settingsUI.jump = "";
-    const more = target.closest('details');
-    if (more) more.open = true;
+    const tab = settingsTabs.some((item) => item.id === section) ? section : "channels";
+    if (settingsUI.tab !== tab) {
+      settingsUI.tab = tab;
+      const target = `#/settings/${tab}`;
+      if (location.hash !== target) history.replaceState(null, "", target);
+      render();
+    }
+    const target = $(`#settings-${tab}`);
+    if (!target) return;
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "start" });
+  }
+
+  /// Refresh both config views without the loading spinner (used after
+  /// channel edits because they may auto-switch the AI/TTS mode).
+  async function refreshSettingsQuiet() {
+    try {
+      const [saved, view] = await Promise.all([api("/api/settings"), api("/api/channels")]);
+      if (saved?.ai && saved.tts) acceptSettings(saved);
+      if (view) { settingsUI.channels = view; channelsUI.view = view; }
+      if (STATE.route.view === "settings") render();
+    } catch (_) { /* the visible save already succeeded; next open refreshes */ }
   }
 
   async function loadSettings() {
@@ -4438,8 +4660,19 @@
     settingsUI.loadError = "";
     let saved = null;
     try {
-      saved = await api("/api/settings");
+      const [settingsResult, channelsResult] = await Promise.allSettled([api("/api/settings"), api("/api/channels")]);
+      if (settingsResult.status !== "fulfilled") throw settingsResult.reason;
+      saved = settingsResult.value;
       if (!saved?.ai || !saved.tts || !saved.video || !saved.integrations) throw new Error("未能读取完整的工作区配置。");
+      if (channelsResult.status === "fulfilled") {
+        settingsUI.channels = channelsResult.value;
+        channelsUI.view = channelsResult.value;
+        channelsUI.error = "";
+      } else {
+        settingsUI.channels = null;
+        channelsUI.view = null;
+        channelsUI.error = channelsResult.reason?.message || String(channelsResult.reason);
+      }
       acceptSettings(saved);
       settingsUI.probe = null;
       settingsUI.probing = false;
@@ -4460,8 +4693,9 @@
   }
 
   window.addEventListener("hashchange", () => {
-    if (parseRoute().view !== "settings") settingsUI.jump = "";
-    else if (settingsUI.jump) requestAnimationFrame(jumpToSettings);
+    const route = parseRoute();
+    if (route.view !== "settings") settingsUI.jump = "";
+    else if (route.tab && settingsTabs.some((item) => item.id === route.tab)) settingsUI.tab = route.tab;
     settingsUI.loadError = "";
     if (!settingsUI.saving && !settingsUI.previewing) settingsUI.saved = null;
   });
@@ -4510,7 +4744,7 @@
       if (settingsSavedValue(section, input.name) === normalized) delete draft[input.name];
       else draft[input.name] = value;
       if (input.name === "provider") {
-        const shared = section === "ai" ? ["provider", "extra_instructions"] : ["provider", "trailing_silence_ms", "min_scene_secs", "timeout_secs"];
+        const shared = section === "ai" ? ["provider", "extra_instructions"] : ["provider", "trailing_silence_ms", "min_scene_secs", "timeout_secs", "partner_voice"];
         for (const key of Object.keys(draft)) if (!shared.includes(key)) delete draft[key];
         if (value === "builtin") delete draft.extra_instructions;
         if (value === "silence" || value === "cli") delete draft.timeout_secs;
@@ -4596,6 +4830,7 @@
         panel.outerHTML = settingsForm(section);
         updateSettingsButtons();
       }
+      if (section === "ai" || section === "tts") void refreshSettingsQuiet();
       const title = `${settingsTitles[section]}设置已保存`;
       if (settingsUI.saved[`${section}_ready`] === false) toast(settingsUI.saved[`${section}_detail`], "warning", title);
       else toast(`${title}。`, "success");
@@ -4900,6 +5135,15 @@
     if (!button) return;
     const { action, id, section } = button.dataset;
     switch (action) {
+      case "settings-tab": {
+        const tab = settingsTabs.some((item) => item.id === button.dataset.tab) ? button.dataset.tab : "channels";
+        settingsUI.tab = tab;
+        const target = `#/settings/${tab}`;
+        if (location.hash !== target) history.replaceState(null, "", target);
+        render();
+        $("#view-root")?.scrollIntoView({ block: "start" });
+        break;
+      }
       case "settings-reload": await loadSettings(); break;
       case "settings-revert":
         const key = button.closest("form").dataset.settings;
@@ -4918,8 +5162,12 @@
       case "diagnostic-settings":
         closeModal();
         settingsUI.jump = section;
-        if (STATE.route.view === "settings") jumpToSettings();
-        else location.hash = "#/settings";
+        if (STATE.route.view === "settings") {
+          const tab = settingsTabs.some((item) => item.id === section) ? section : "channels";
+          settingsUI.tab = tab;
+          history.replaceState(null, "", `#/settings/${tab}`);
+          render();
+        } else location.hash = `#/settings/${settingsTabs.some((item) => item.id === section) ? section : "channels"}`;
         break;
     }
   });
@@ -5199,7 +5447,7 @@
             <p class="form-note">${icon("shield")}评估只生成方案。核对账号、审批方式和每日上限后，再决定是否启动。</p>
           </div>
         </fieldset>
-        <div class="panel-foot"><span>${evaluation} <a class="md-link" href="#/settings">模型与配音设置</a></span><div class="md-actions">${m ? action("cancel", "返回原方案") : ""}<button class="btn btn-primary" type="submit" ${busy ? "disabled" : ""}>${m ? "重新评估" : "评估目标"}${icon("arrow-right")}</button></div></div>
+        <div class="panel-foot"><span>${evaluation} <a class="md-link" href="#/settings/channels">模型渠道设置</a></span><div class="md-actions">${m ? action("cancel", "返回原方案") : ""}<button class="btn btn-primary" type="submit" ${busy ? "disabled" : ""}>${m ? "重新评估" : "评估目标"}${icon("arrow-right")}</button></div></div>
       </form>`;
     }
 
@@ -5680,9 +5928,15 @@
             ${field(`${key}-source-refs`, '依据来源序号', (scene.source_refs || []).join(' '), { optional: true, hint: '可选：本幕事实/数字对应「参考资料」里的第几条（如 1 2）。只用于追溯，不代表已核实。' })}
             <div class="se-image">${assetField(`${key}-image`, "图片或视频", images, scene.visual_asset, "使用主题背景")}<div class="se-thumb" hidden></div></div>
             <div class="se-ai" data-se-ai>
-              <div class="se-ai-head"><strong>${icon("aperture")}AI 生成这一幕画面</strong><span>调用「能力接入」里启用并配置好密钥的模型，一次点击一次调用，可能计费。</span></div>
+              <div class="se-ai-head"><strong>${icon("aperture")}AI 生成这一幕画面</strong><span>调用「设置 → 模型渠道」里启用的生图 / 生视频能力，一次点击一次调用，可能计费。</span></div>
               <div class="field"><label class="field-label" for="se-${key}-ai-prompt">画面描述 <span class="field-opt">可选 · 留空则从旁白与要点推导</span></label>
                 <textarea class="text-area" id="se-${key}-ai-prompt" data-se-ai-prompt rows="2" maxlength="600" placeholder="例如：雨天公交站台，一个人撑着蓝伞等车，暖色路灯">${esc(scene.image_prompt || "")}</textarea></div>
+              <div class="se-ai-frames">
+                <label class="field"><span class="field-label">首帧参考图 <span class="field-opt">视频可选 · 先出图再生视频，人物与场景更稳定</span></span>
+                  <span class="select-wrap"><select class="select-input" data-se-ai-first-frame aria-label="首帧参考图"><option value="">不指定</option>${images.filter(asset => asset.kind === "image").map(asset => `<option value="${esc(asset.id)}">${esc(asset.name)}</option>`).join("")}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+                <label class="field"><span class="field-label">尾帧参考图 <span class="field-opt">视频可选 · 结尾落在这张图上</span></span>
+                  <span class="select-wrap"><select class="select-input" data-se-ai-last-frame aria-label="尾帧参考图"><option value="">不指定</option>${images.filter(asset => asset.kind === "image").map(asset => `<option value="${esc(asset.id)}">${esc(asset.name)}</option>`).join("")}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+              </div>
               <div class="se-ai-row">
                 <label class="se-ai-confirm"><input type="checkbox" data-se-ai-confirm> 我知道这会真实调用服务商并可能产生费用</label>
                 <span class="se-ai-controls">
@@ -5911,7 +6165,11 @@
       try {
         const data = await api(`/api/projects/${encodeURIComponent(id)}/scenes/${encodeURIComponent(sceneId)}/visual/generate`, {
           method: "POST",
-          body: { kind, scene_description: description || null, style, confirm_cost: true },
+          body: {
+            kind, scene_description: description || null, style, confirm_cost: true,
+            first_frame_asset_id: $("[data-se-ai-first-frame]", row).value || null,
+            last_frame_asset_id: $("[data-se-ai-last-frame]", row).value || null,
+          },
         });
         upsertJob(data.job);
         status.textContent = "任务已创建，正在生成。可以继续编辑；完成后会自动绑定到这一镜。";
@@ -6558,10 +6816,11 @@
     } catch (error) { ownDataUI.error = error.message || String(error); render(); toast(ownDataUI.error, "error"); }
   });
 
-  // Project crew: six fixed roles plus a director that reads real artifacts.
-  // The board is read-only truth from the server; only safe steps can be run
-  // by the crew, and human review/publishing always stays with the operator.
-  const teamUI = { project: "", data: null, error: "", generation: 0, busy: false };
+  // Project crew: the same declarative Agent Team as the 智能体 page. The
+  // server derives every status from real artifacts; this panel can drive the
+  // granular orchestrator (step / auto) and polls live runs without stealing
+  // the project screen's scroll or form focus.
+  const teamUI = { project: "", data: null, error: "", generation: 0, busy: false, pollTimer: null, wasRunning: false };
 
   const TEAM_STATUS = {
     done: ["已完成", "is-done"],
@@ -6573,50 +6832,114 @@
   };
 
   function teamAvatar(member) {
-    const glyph = { director: "◆", writer: "✎", art: "▣", voice: "♪", qa: "✓", reviewer: "◎" }[member.id] || "•";
-    return `<span class="team-avatar team-avatar--${esc(member.id)}" aria-hidden="true">${glyph}</span>`;
+    const glyph = { director: "◆", writer: "✎", art: "▣", voice: "♪", qa: "✓", reviewer: "◎", editor: "✂", producer: "✦" }[member.id] || String(member.name || "•").slice(0, 1);
+    return `<span class="team-avatar${member.role === "leader" ? " team-avatar--leader" : ""}" aria-hidden="true">${esc(glyph)}</span>`;
+  }
+
+  function teamIsLive(team) {
+    return Boolean(team && (team.activity?.running || (team.run?.status === "running" && team.activity?.running)));
+  }
+
+  function teamMemberList(team) {
+    if (Array.isArray(team.agents) && team.agents.length) {
+      return team.agents.map((agent) => ({
+        id: agent.id,
+        name: agent.name,
+        duty: agent.duty,
+        role: agent.role,
+        status: agent.status,
+        detail: agent.detail,
+        tasks: agent.tasks || [],
+      }));
+    }
+    return (team.members || []).map((member) => ({
+      id: member.id,
+      name: member.name,
+      duty: member.duty,
+      role: member.role,
+      status: member.status,
+      detail: member.detail,
+      tasks: (team.tasks || []).filter((task) => task.agent === member.id).map((task) => ({ id: task.id, label: task.label, status: task.status, summary: task.summary, error: task.error })),
+    }));
+  }
+
+  function teamNextActions(team, projectId) {
+    const next = team.next_task;
+    const activity = team.activity;
+    const disabled = teamUI.busy ? " disabled" : "";
+    if (teamIsLive(team)) {
+      const cancelling = Boolean(activity?.cancelling);
+      return `${cancelling ? '<span class="team-cancel-note">当前步骤完成后停止</span>' : `<button class="btn btn-secondary btn-sm" type="button" data-action="team-cancel" data-id="${esc(projectId)}"${disabled}>${icon("close")}停止排队</button>`}`;
+    }
+    if (!next) return "";
+    if (next.status === "blocked") {
+      return `<button class="btn btn-primary btn-sm" type="button" data-action="team-step" data-id="${esc(projectId)}"${disabled}>${icon("refresh")}重试「${esc(next.label)}」</button>`;
+    }
+    if (next.status !== "ready" || next.mode === "human") return "";
+    if (next.mode === "confirm") {
+      return `<button class="btn btn-primary btn-sm" type="button" data-action="team-step" data-id="${esc(projectId)}"${disabled}>${icon("play")}确认并执行「${esc(next.label)}」</button>`;
+    }
+    return `<button class="btn btn-secondary btn-sm" type="button" data-action="team-step" data-id="${esc(projectId)}"${disabled}>${icon("arrow-right")}只执行「${esc(next.label)}」</button>
+      <button class="btn btn-primary btn-sm" type="button" data-action="team-auto" data-id="${esc(projectId)}"${disabled}>${icon("play")}自动运行到关口</button>`;
   }
 
   function teamBoard() {
     const ui = teamUI;
-    if (ui.error) return `<div id="project-team" class="team-panel"><p class="team-note team-note--error">${esc(ui.error)}</p><button class="btn btn-secondary" data-action="reload-detail" data-id="${esc(ui.project)}">重新读取</button></div>`;
+    if (ui.error) return `<div id="project-team" class="team-panel"><p class="team-note team-note--error">${esc(ui.error)}</p><button class="btn btn-secondary" type="button" data-action="reload-detail" data-id="${esc(ui.project)}">重新读取</button></div>`;
     if (!ui.data || ui.project !== STATE.route.id) return `<div id="project-team" class="team-panel"><p class="team-note">正在读取项目分工…</p></div>`;
     const team = ui.data.team;
     const detail = STATE.detail;
-    const managed = detail?.project && managedProject(detail.project,flowInfo(detail.project,detail.publications));
+    const managed = detail?.project && managedProject(detail.project, flowInfo(detail.project, detail.publications));
     const step = team.next_step;
-    const managedLive = Boolean(managed && (managed.m.activity?.running || STATE.working.has(ui.project)));
-    const members = (team.members || []).map(member => {
-      if (!managed) {
-        if (step === 'revise' && member.id === 'director') return {...member, status: 'human', detail: '已退回：等你修改后重新制作'};
+    const activity = team.activity;
+    const live = teamIsLive(team);
+    const next = team.next_task;
+    let members = teamMemberList(team);
+    if (managed) {
+      const { stage, label, gate, legacy } = managed;
+      const managedLive = Boolean(stage && (managed.m.activity?.running || STATE.working.has(ui.project)));
+      members = members.map((member) => {
+        if (member.id === 'director') {
+          const status = stage === 'sent' ? 'done'
+            : stage === 'blocked' ? 'blocked'
+              : ['paused','changes','video','materials','unknown'].includes(stage) ? 'human'
+                : stage === 'running' ? (managedLive ? 'working' : 'human')
+                  : stage === 'queued' ? (managedLive ? 'waiting' : 'human')
+                    : gate ? 'human' : 'waiting';
+          return { ...member, detail: label, status };
+        }
+        if (member.id === 'reviewer') {
+          return { ...member, detail: legacy ? '制作后由你审核并发布' : ['video','changes','materials'].includes(stage) ? label : stage === 'sent' ? '已提交，等待平台处理' : '按运营方案预审与送审', status: ['changes','video','materials'].includes(stage) ? 'human' : stage === 'sent' ? 'done' : 'waiting' };
+        }
         return member;
-      }
-      const {stage,label,gate,legacy} = managed;
-      if (member.id === 'director') {
-        const status = stage === 'sent' ? 'done'
-          : stage === 'blocked' ? 'blocked'
-            : ['paused','changes','video','materials','unknown'].includes(stage) ? 'human'
-              : stage === 'running' ? (managedLive ? 'working' : 'human')
-                : stage === 'queued' ? (managedLive ? 'waiting' : 'human')
-                  : gate ? 'human' : 'waiting';
-        return {...member, detail: label, status};
-      }
-      if (member.id === 'reviewer') return {...member,detail:legacy ? '制作后由你审核并发布' : ['video','changes','materials'].includes(stage) ? label : stage === 'sent' ? '已提交，等待平台处理' : '按运营方案预审与送审',status:['changes','video','materials'].includes(stage) ? 'human' : stage === 'sent' ? 'done' : 'waiting'};
-      return member;
-    });
-    const canRun = !team.needs_confirmation && !["done", "revise"].includes(step);
-    const actionLabel = { script: "让脚本分镜开工", produce: "让团队做出成片", review: "让审核员预审" }[step] || "";
-    const cards = members.map(member => {
+      });
+    }
+    const leader = team.leader || (team.agents || []).find((agent) => agent.role === "leader");
+    const doneTasks = (team.tasks || []).filter((task) => ["done", "skipped"].includes(task.status)).length;
+    const totalTasks = (team.tasks || []).length;
+    const cards = members.map((member) => {
       const [baseLabel, cls] = TEAM_STATUS[member.status] || [member.status, ""];
       const waitingToRevise = member.status === 'human' && ((managed && managed.stage === 'changes') || (!managed && step === 'revise'));
       const label = waitingToRevise ? '等你修改' : (member.status === 'human' && managed && managed.stage === 'video') ? '等你审核' : baseLabel;
-      return `<li class="team-member ${cls}">
+      const nextTask = next?.id;
+      const taskChips = (member.tasks || []).map((task) => {
+        const taskStatus = task.status === "running" ? "working" : task.status === "waiting_human" ? "human" : task.status === "blocked" || task.status === "failed" ? "blocked" : task.status === "done" ? "done" : task.status === "skipped" ? "done" : task.status === "ready" ? "ready" : "waiting";
+        const title = task.summary || task.error || "";
+        return `<span class="team-task-chip team-task-chip--${esc(taskStatus)}${task.id === nextTask ? " is-next" : ""}" title="${esc(title)}">${esc(task.label || task.id)}</span>`;
+      }).join("");
+      return `<li class="team-member ${cls}${member.role === "leader" ? " team-member--leader" : ""}">
         ${teamAvatar(member)}
-        <div class="team-member-copy"><div class="team-member-head"><strong>${esc(member.name)}</strong><span class="team-status">${esc(label)}</span></div>
+        <div class="team-member-copy"><div class="team-member-head"><strong>${esc(member.name)}</strong>${member.role === "leader" ? '<span class="team-role">主 Agent</span>' : ""}<span class="team-status">${esc(label)}</span></div>
         <p class="team-duty">${esc(member.duty)}</p>
-        <p class="team-detail">${esc(member.detail)}</p></div>
+        <p class="team-detail">${esc(member.detail)}</p>
+        ${taskChips ? `<div class="team-task-chips">${taskChips}</div>` : ""}</div>
       </li>`;
     }).join("");
+    const taskTrack = (team.tasks || []).length ? `<ol class="team-task-track" aria-label="任务清单">${(team.tasks || []).map((task, index) => {
+      const key = task.status === "running" ? "working" : task.status === "waiting_human" ? "human" : task.status === "blocked" || task.status === "failed" ? "blocked" : task.status === "done" || task.status === "skipped" ? "done" : task.status === "ready" ? "ready" : "waiting";
+      const isNext = next && next.id === task.id && !live;
+      return `<li class="team-task-step team-task-step--${esc(key)}${isNext ? " is-next" : ""}${task.mode === "human" ? " is-gate" : ""}" title="${esc(task.description || "")}"><span class="team-task-node">${task.status === "done" || task.status === "skipped" ? icon("check") : task.status === "blocked" || task.status === "failed" ? icon("alert-triangle") : task.status === "running" ? '<span class="spinner"></span>' : index + 1}</span><span class="team-task-label">${esc(task.label)}</span><small>${esc(task.agent_name || "")}</small></li>`;
+    }).join("")}</ol>` : "";
     const handoffs = (team.handoffs || []).slice(-4).reverse();
     const log = handoffs.length ? `<details class="team-log"><summary>${icon("document")}最近交接 · ${handoffs.length} 条</summary><ol>${handoffs.map(item => {
       const from = members.find(m => m.id === item.from)?.name || item.from;
@@ -6626,18 +6949,29 @@
     let footer;
     if (managed) {
       footer = `<div class="team-next">${icon('aperture')}<div><strong>${esc(managed.label)}</strong><p>${esc(managed.note)}</p></div><button class="btn btn-secondary btn-sm" type="button" data-action="show-operation">查看运营进度</button></div>`;
-    } else if (team.needs_confirmation && step !== 'revise') {
-      footer = `<div class="team-next team-next--human">${icon("shield")}<div><strong>轮到你决定</strong><p>${esc(team.next_label)}。代理只做准备，不会替你看片、通过审核或发布。</p></div></div>`;
+    } else if (live) {
+      const elapsed = activity?.since ? `<span class="work-elapsed team-elapsed" data-work-since="${Number(Date.parse(activity.since)) || 0}"><span class="work-clock">${esc(elapsedSince(activity.since))}</span></span>` : "";
+      footer = `<div class="team-next team-next--live" role="status"><span class="spinner" aria-hidden="true"></span><div><strong>${esc(activity?.agent_name || "智能体")} · ${esc(activity?.label || "正在执行")}</strong><p>${icon("shield")}自动运行会在需要确认、人工审核、发布或失败时停下；不会自动通过审核或发布。</p>${elapsed}</div><div class="team-next-actions">${teamNextActions(team, ui.project)}</div></div>`;
+    } else if (next && next.status === "waiting_human") {
+      footer = `<div class="team-next team-next--human">${icon("shield")}<div><strong>轮到你决定</strong><p>${esc(next.summary || team.next_label)}。代理只做准备，不会替你看片、通过审核或发布。</p></div><div class="team-next-actions">${teamNextActions(team, ui.project)}<a class="btn btn-secondary btn-sm" href="#/agents/projects/${encodeURIComponent(ui.project)}">${icon("team")}智能体编排</a></div></div>`;
+    } else if (next && next.status === "blocked") {
+      footer = `<div class="team-next team-next--blocked">${icon("alert-triangle")}<div><strong>「${esc(next.label)}」需要先处理</strong><p>${esc(next.error || next.summary || "请查看任务明细")}。处理后可在这里重试；失败不会自动重复计费。</p></div><div class="team-next-actions">${teamNextActions(team, ui.project)}<a class="btn btn-secondary btn-sm" href="#/agents/projects/${encodeURIComponent(ui.project)}">${icon("team")}智能体编排</a></div></div>`;
+    } else if (next && next.status === "ready") {
+      const confirmMode = next.mode === "confirm";
+      footer = `<div class="team-next">${icon("aperture")}<div><strong>下一步 · ${esc(next.label)} · ${esc(next.agent_name || "")}</strong><p>${confirmMode ? "这一步设置为执行前确认，需要你确认后才执行。" : "每次执行一步，或自动运行到人工关口。完成后可在这里查看结果。"}${next.cost === "paid" ? " 这一步可能产生模型/配音费用。" : ""}</p></div><div class="team-next-actions">${teamNextActions(team, ui.project)}<a class="btn btn-secondary btn-sm" href="#/agents/projects/${encodeURIComponent(ui.project)}">${icon("team")}智能体编排</a></div></div>`;
     } else if (step === "revise") {
       footer = `<div class="team-next team-next--human">${icon("pen")}<div><strong>AI 已停下，等你修改</strong><p>${esc(team.next_label)}。改完并重新制作后，审核员会再检查一次；不会自动通过或发布。</p></div><button class="btn btn-secondary btn-sm" type="button" data-action="edit-script" data-id="${esc(ui.project)}">${icon("pen")}修改脚本</button></div>`;
-    } else if (step === "done") {
-      footer = `<div class="team-next team-next--done">${icon("check-circle")}<div><strong>这一条已经完成</strong><p>${esc(team.next_label)}。</p></div></div>`;
+    } else if (!next) {
+      footer = `<div class="team-next team-next--done">${icon("check-circle")}<div><strong>任务清单已完成</strong><p>${esc(team.run?.summary || team.next_label || "所有步骤已完成。")}</p></div><a class="btn btn-secondary btn-sm" href="#/agents/projects/${encodeURIComponent(ui.project)}">${icon("team")}智能体编排</a></div>`;
     } else {
-      footer = `<div class="team-next">${icon("aperture")}<div><strong>下一步 · ${esc(team.next_label)}</strong><p>每次执行一步。完成后可在这里查看结果。</p></div><button class="btn btn-primary btn-sm" type="button" data-action="team-advance" data-id="${esc(ui.project)}"${ui.busy || !canRun || STATE.working.has(ui.project) ? " disabled" : ""}>${ui.busy ? `<span class="spinner"></span>正在处理…` : `${icon("play")}${esc(actionLabel)}`}</button></div>`;
+      footer = `<div class="team-next team-next--human">${icon("clock")}<div><strong>等前一步完成</strong><p>${esc(next.summary || "当前任务还在等待前置步骤。")}</p></div><a class="btn btn-secondary btn-sm" href="#/agents/projects/${encodeURIComponent(ui.project)}">${icon("team")}智能体编排</a></div>`;
     }
     const suggested = managed ? [] : ui.data.suggestions || [];
+    const runStatus = team.run ? (team.run.status === "running" ? "运行中" : { ready: "可继续", waiting_human: "等你确认", waiting_confirm: "待你确认执行", completed: "已完成", failed: "已停下", cancelled: "已停止" }[team.run.status] || team.run.status) : "";
     return `<section class="team-panel" id="project-team" aria-label="项目创作组" data-step="${esc(step)}">
-      <div class="team-head"><div><span class="overline">CREW / 项目创作组</span><h2 class="team-title">这个项目由 6 个角色协作</h2></div><span class="team-badge">${icon("shield")}${managed ? '按运营方案执行' : '关键决定由你把关'}</span></div>
+      <div class="team-head"><div><span class="overline">CREW / 项目创作组 · ${esc(team.blueprint?.name || "标准创作组")}</span><h2 class="team-title">${leader ? `主 Agent「${esc(leader.name)}」带 ${Math.max(0, members.length - 1)} 个子 Agent 协作` : `这个项目由 ${members.length} 个角色协作`}</h2>
+        ${totalTasks ? `<p class="team-sub">${doneTasks}/${totalTasks} 个任务已完成${runStatus ? ` · 最近运行：${esc(runStatus)}` : ""}${team.next_task?.id ? ` · 下一步：${esc(team.next_task.label)}` : ""}</p>` : ""}</div><div class="team-head-side"><a class="team-open-agents" href="#/agents/projects/${encodeURIComponent(ui.project)}">${icon("team")}完整编排</a><span class="team-badge">${icon("shield")}${managed ? '按运营方案执行' : '关键决定由你把关'}</span></div></div>
+      ${taskTrack}
       <ul class="team-grid">${cards}</ul>
       ${suggested.length && ['produce','revise'].includes(step) ? `<details class="team-log"><summary>${icon('image')}查看 ${suggested.length} 幕配图建议</summary><ol>${suggested.map(s=>`<li><span>第 ${s.scene + 1} 幕 · ${esc(s.headline)}</span><p>${esc(s.name)} · ${esc(s.license || '未标注许可，请核实使用权')}</p></li>`).join('')}</ol><button type="button" class="btn btn-secondary btn-sm" data-action="team-images">在分镜中预览，保存后生效</button></details>` : ''}
       ${log}
@@ -6645,59 +6979,1522 @@
     </section>`;
   }
 
-  async function loadTeam(projectId, revision) {
+  function teamSchedulePoll(projectId) {
+    clearTimeout(teamUI.pollTimer);
+    teamUI.pollTimer = null;
+    if (!teamIsLive(teamUI.data?.team) || STATE.route.view !== "project" || STATE.route.id !== projectId) return;
+    teamUI.pollTimer = setTimeout(async () => {
+      if (STATE.route.view !== "project" || STATE.route.id !== projectId) return;
+      await loadTeam(projectId, null, { silent: true });
+    }, 1500);
+  }
+
+  async function loadTeam(projectId, revision, { silent = false } = {}) {
     const generation = ++teamUI.generation;
-    Object.assign(teamUI, { project: projectId, data: null, error: '' });
+    if (!silent) Object.assign(teamUI, { project: projectId, data: null, error: '' });
+    else teamUI.project = projectId;
     try {
       const result = await api(`/api/projects/${encodeURIComponent(projectId)}/team`);
       if (generation !== teamUI.generation) return;
-      if (result.revision !== revision) throw Error('项目已有新版本，请重新读取。');
+      const previous = teamUI.data?.team;
+      const wasLive = Boolean(previous && teamIsLive(previous));
       teamUI.data = result;
-    } catch (error) {
-      if (generation === teamUI.generation) teamUI.error = error.message || String(error);
-    } finally {
-      if (generation === teamUI.generation && STATE.route.view === "project" && STATE.route.id === projectId) {
+      teamUI.project = projectId;
+      teamUI.error = '';
+      const nowLive = teamIsLive(result.team);
+      teamUI.wasRunning = nowLive;
+      if (STATE.route.view === "project" && STATE.route.id === projectId) {
         const host = $("#project-team");
         if (host) host.outerHTML = teamBoard();
+        if (wasLive && !nowLive) {
+          try { await loadCore(); } catch (_) {}
+          if (STATE.route.view === "project" && STATE.route.id === projectId) {
+            teamUI.wasRunning = false;
+            await loadDetail(projectId, { silent: true, keepPreflight: true });
+          }
+        } else if (nowLive) teamSchedulePoll(projectId);
+      }
+    } catch (error) {
+      if (generation === teamUI.generation) {
+        teamUI.error = error.message || String(error);
+        if (STATE.route.view === "project" && STATE.route.id === projectId) {
+          const host = $("#project-team");
+          if (host) host.outerHTML = teamBoard();
+        }
       }
     }
   }
 
-  async function advanceTeam(projectId, body) {
+  async function teamStartRun(projectId, mode) {
     if (teamUI.busy) return;
+    const data = teamUI.data;
+    if (!data) return;
     teamUI.busy = true;
     const host = $("#project-team");
     if (host) host.outerHTML = teamBoard();
     try {
-      const result = await api(`/api/projects/${encodeURIComponent(projectId)}/team/advance`, { method: "POST", body });
-      toast(result.team.next_label, result.team.members.some(m=>m.status === 'blocked') ? 'warning' : 'success', '项目创作组');
-    } catch (error) {
-      toast(error.message || String(error), "error", "请检查最新进度");
-    } finally {
+      await api(`/api/projects/${encodeURIComponent(projectId)}/team/orchestrate`, { method: "POST", body: { mode, revision: data.revision } });
+      toast(mode === "auto" ? "已开始自动运行；遇到人工关口或失败会停下。" : "已开始执行这一步。", "info", "智能体编排");
       teamUI.busy = false;
-      await loadCore();
-      if (STATE.route.view === 'project') await loadDetail(STATE.route.id, {silent:true});
+      await loadTeam(projectId, null, { silent: true });
+    } catch (error) {
+      teamUI.busy = false;
+      toast(error.message || String(error), "error", "智能体编排");
+      if (STATE.route.view === "project" && STATE.route.id === projectId) await loadTeam(projectId, null, { silent: true });
     }
   }
 
   document.addEventListener("click", async event => {
-    const el = event.target.closest("[data-action=team-advance],[data-action=show-team],[data-action=team-images],[data-action=show-operation]");
+    const el = event.target.closest("[data-action=team-advance],[data-action=team-step],[data-action=team-auto],[data-action=team-cancel],[data-action=show-team],[data-action=team-images],[data-action=show-operation]");
     if (!el) return;
     event.preventDefault();
     event.stopPropagation();
     if (el.dataset.action === 'show-team') return $('#project-team')?.scrollIntoView({block:'center'});
     if (el.dataset.action === 'show-operation') return $('#managed-project')?.scrollIntoView({block:'center'});
-    if (STATE.detail?.project && managedProject(STATE.detail.project,flowInfo(STATE.detail.project,STATE.detail.publications))) return;
+    if (STATE.detail?.project && managedProject(STATE.detail.project, flowInfo(STATE.detail.project,STATE.detail.publications))) return;
     if (!teamUI.data || teamUI.project !== STATE.route.id) return;
+    const projectId = el.dataset.id || teamUI.project;
     if (el.dataset.action === 'team-images') {
       try { await openScriptEditor(teamUI.project, teamUI.data); } catch(e) { toast(e.message, 'error'); }
       return;
     }
-    const body = {step:teamUI.data.team.next_step, revision:teamUI.data.revision};
-    confirmDialog({title:teamUI.data.team.next_label, lead:teamUI.data.project.name,
-      rows:[['当前设置',providerSummary()]], note:'使用在线模型或配音时可能产生费用。本次不会自动发布。',
-      confirmLabel:'执行这一步', onConfirm:()=>advanceTeam(el.dataset.id, body)});
+    const team = teamUI.data.team;
+    if (el.dataset.action === 'team-cancel') {
+      confirmDialog({
+        eyebrow: "停止排队",
+        title: "让智能体在当前步骤后停下？",
+        lead: "已经完成的步骤和产物会保留；正在执行的那一步会先做完，不会中途打断渲染或配音。",
+        note: "停止后不会自动继续后续任务，你可以稍后再点执行。",
+        confirmLabel: "停止排队",
+        onConfirm: async () => {
+          await api(`/api/projects/${encodeURIComponent(projectId)}/team/cancel`, { method: "POST", body: {} });
+          toast("已请求停止；当前步骤完成后会停下并保留结果。", "info");
+          await loadTeam(projectId, null, { silent: true });
+        },
+      });
+      return;
+    }
+    const next = team.next_task;
+    if (!next || next.mode === "human") return;
+    if (el.dataset.action === 'team-advance') {
+      // Legacy action id kept as an alias for step mode.
+    }
+    const mode = el.dataset.action === 'team-auto' ? 'auto' : 'step';
+    if (mode === 'auto' && next.mode === 'confirm') { toast('这一步需要你确认后执行。', 'info'); return; }
+    confirmDialog({
+      eyebrow: mode === 'auto' ? '自动运行' : '单步执行',
+      title: mode === 'auto' ? '让智能体自动运行到关口？' : (next.mode === 'confirm' ? `确认并执行「${next.label}」？` : `执行「${next.label}」？`),
+      lead: `使用「${team.blueprint?.name || "团队方案"}」的任务清单。`,
+      rows: [
+        ["项目", teamUI.data.project?.name || projectId],
+        [mode === 'auto' ? '接下来执行' : '本次执行', `${next.label} · ${next.agent_name || ""}（${next.action_label || next.action}）`],
+        ...(next.cost === 'paid' ? [['费用提示', '这一步可能调用在线模型或配音并产生费用。']] : []),
+      ],
+      note: mode === 'auto' ? '自动运行只执行自动任务；遇到需要确认的步骤、人工审核、发布或失败会停下。不会自动通过审核或发布，失败不会自动重试。' : '只执行当前这一步，完成后停下等你决定。不会自动通过审核或发布，失败不会自动重试。',
+      confirmLabel: mode === 'auto' ? '开始自动运行' : (next.mode === 'confirm' ? '确认并执行' : '执行这一步'),
+      onConfirm: () => teamStartRun(projectId, mode),
+    });
   }, true);
+
+  // Agent team orchestration page: declarative blueprints (OCCA-style agents
+  // and tasks), a leader -> specialists tree, staged runs and a live board.
+  // Everything shown here is derived from real project artifacts or persisted
+  // run records; human review and publishing stay on the project page.
+  const AGENTS_STATE = {
+    overview: null,
+    teamsView: null,
+    error: "",
+    projectId: "",
+    teamData: null,
+    teamProjectId: "",
+    teamSig: "",
+    teamError: "",
+    teamLoading: false,
+    busy: false,
+    pollTimer: null,
+    draft: null,
+    draftKey: "",
+    draftError: "",
+    draftBusy: false,
+    copiedFrom: "",
+  };
+
+  const AGENTS_STEP_STATUS = {
+    done: "已完成",
+    ready: "可执行",
+    running: "进行中",
+    pending: "等前一步",
+    waiting_human: "等你确认",
+    waiting: "待确认",
+    blocked: "需要处理",
+    failed: "失败",
+    skipped: "已跳过",
+  };
+
+  const AGENTS_AGENT_STATUS = {
+    working: "进行中",
+    ready: "已就绪",
+    done: "已完成",
+    waiting: "等前一步",
+    blocked: "需要处理",
+    human: "等你确认",
+  };
+
+  const AGENTS_RUN_STATUS = {
+    running: "运行中",
+    ready: "可继续",
+    waiting_human: "等你确认",
+    waiting_confirm: "待你确认执行",
+    completed: "已完成",
+    failed: "已停下",
+    cancelled: "已停止",
+  };
+
+  const AGENTS_STATUS_KEY = {
+    running: "running",
+    ready: "ready",
+    waiting_human: "waiting_human",
+    waiting_confirm: "human",
+    completed: "done",
+    failed: "failed",
+    cancelled: "muted",
+  };
+
+  const AGENTS_COST_LABEL = {
+    local: "本地 · 免费",
+    paid: "可能计费",
+    human: "人工关口",
+  };
+
+  function agentsGlyph(agent) {
+    const map = {
+      director: "◆",
+      writer: "✎",
+      art: "▣",
+      voice: "♪",
+      qa: "✓",
+      editor: "✂",
+      reviewer: "◎",
+      producer: "✦",
+      planner: "◈",
+    };
+    if (agent?.role === "leader") return "◆";
+    return map[agent?.id] || String(agent?.name || "•").slice(0, 1);
+  }
+
+  function agentsAvatar(agent, extra = "") {
+    return `<span class="ag-avatar${agent?.role === "leader" ? " ag-avatar--leader" : ""}${extra ? " " + extra : ""}" aria-hidden="true">${esc(agentsGlyph(agent))}</span>`;
+  }
+
+  function agentsStepLabel(status) {
+    return AGENTS_STEP_STATUS[status] || status || "未开始";
+  }
+
+  function agentsRunStatusLabel(status) {
+    return AGENTS_RUN_STATUS[status] || status || "";
+  }
+
+  function agentsStatusKey(status) {
+    if (status in AGENTS_STATUS_KEY) return AGENTS_STATUS_KEY[status];
+    return status || "muted";
+  }
+
+  function agentsActionInfo(actionId) {
+    const actions = AGENTS_STATE.teamsView?.actions || [];
+    return actions.find((action) => action.id === actionId) || null;
+  }
+
+  function agentsTeamById(id) {
+    const teams = AGENTS_STATE.teamsView?.teams || [];
+    return teams.find((team) => team.id === id) || null;
+  }
+
+  function agentsActionLabel(actionId) {
+    return agentsActionInfo(actionId)?.label || actionId || "";
+  }
+
+  function agentsModeLabel(mode, actionId) {
+    const info = agentsActionInfo(actionId);
+    if (info?.human_gate || mode === "human") return "人工关口";
+    if (mode === "confirm") return "执行前确认";
+    return "自动执行";
+  }
+
+  function agentsAgentName(team, id) {
+    if (!id) return "主 Agent";
+    const agent = (team?.agents || []).find((item) => item.id === id);
+    return agent?.name || id;
+  }
+
+  function agentsStatusBadge(status, label, cls = "") {
+    return `<span class="ag-status ag-status--${esc(agentsStatusKey(status))}${cls ? " " + cls : ""}">${esc(label || agentsStepLabel(status))}</span>`;
+  }
+
+  function agentsSignature(data) {
+    try {
+      return JSON.stringify({ team: data?.team ?? null, suggestions: data?.suggestions || [] });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  async function agentsLoadLibrary() {
+    const data = await api("/api/teams");
+    AGENTS_STATE.teamsView = data;
+    return data;
+  }
+
+  async function agentsLoadOverview() {
+    const data = await api("/api/agents/overview");
+    AGENTS_STATE.overview = data;
+    return data;
+  }
+
+  function agentsPatchOverviewItem(projectId, data) {
+    const overview = AGENTS_STATE.overview;
+    if (!overview?.projects) return;
+    const item = overview.projects.find((entry) => entry.id === projectId);
+    if (!item || !data?.team) return;
+    const team = data.team;
+    const tasks = team.tasks || [];
+    const done = tasks.filter((task) => ["done", "skipped"].includes(task.status)).length;
+    const activity = team.activity || null;
+    const running = Boolean(activity?.running);
+    const next = team.next_task || null;
+    let status = "pending";
+    if (running) status = "running";
+    else if (next) {
+      if (next.status === "waiting_human") status = "waiting_human";
+      else if (next.status === "blocked") status = "failed";
+      else if (next.status === "ready" && next.mode === "confirm") status = "waiting_confirm";
+      else if (next.status === "ready") status = "ready";
+    } else status = "completed";
+    item.title = data.project?.title || item.title;
+    item.team_id = team.team_id || item.team_id;
+    item.team_name = team.blueprint?.name || item.team_name;
+    item.leader_name = team.leader?.name || item.leader_name;
+    item.status = status;
+    item.next_task = next;
+    item.done_count = done;
+    item.total_count = tasks.length;
+    item.running = running;
+    item.activity = activity;
+    const stats = overview.stats || {};
+    stats.running = overview.projects.filter((entry) => entry.running).length;
+    stats.waiting = overview.projects.filter((entry) => {
+      if (entry.running || !entry.next_task) return false;
+      const task = entry.next_task;
+      return ["waiting_human", "blocked"].includes(task.status) || (task.status === "ready" && task.mode === "confirm");
+    }).length;
+    stats.projects = overview.projects.length;
+    overview.stats = stats;
+  }
+
+  async function agentsLoadTeamFor(projectId, { silent = false } = {}) {
+    if (!projectId) {
+      AGENTS_STATE.teamData = null;
+      AGENTS_STATE.teamProjectId = "";
+      AGENTS_STATE.teamSig = "";
+      return;
+    }
+    if (!silent) {
+      AGENTS_STATE.teamLoading = true;
+      AGENTS_STATE.teamError = "";
+      AGENTS_STATE.teamProjectId = projectId;
+      render();
+    }
+    try {
+      const data = await api(`/api/projects/${encodeURIComponent(projectId)}/team`);
+      if (AGENTS_STATE.projectId !== projectId) return;
+      AGENTS_STATE.teamData = data;
+      AGENTS_STATE.teamSig = agentsSignature(data);
+      AGENTS_STATE.teamError = "";
+      agentsPatchOverviewItem(projectId, data);
+    } catch (error) {
+      if (AGENTS_STATE.projectId === projectId) {
+        AGENTS_STATE.teamError = error.message || String(error);
+      }
+    } finally {
+      if (AGENTS_STATE.teamProjectId === projectId) {
+        AGENTS_STATE.teamLoading = false;
+        if (STATE.route.view === "agents" && STATE.route.tab !== "teams") render();
+        agentsSchedulePoll();
+      }
+    }
+  }
+
+  function agentsEnsureDraft(routeId) {
+    const key = routeId || "__new__";
+    if (routeId === "new") {
+      if (AGENTS_STATE.draft && AGENTS_STATE.draftKey === "__new__") return;
+      const standard = agentsTeamById("standard");
+      const draft = standard ? JSON.parse(JSON.stringify(standard)) : null;
+      if (!draft) return;
+      draft.id = "";
+      draft.name = AGENTS_STATE.copiedFrom ? `${standard.name} · 副本` : "新团队方案";
+      draft.builtin = false;
+      draft.description = AGENTS_STATE.copiedFrom ? `基于「${standard.name}」复制，可继续调整。` : draft.description;
+      AGENTS_STATE.draft = draft;
+      AGENTS_STATE.draftKey = "__new__";
+      AGENTS_STATE.draftError = "";
+      AGENTS_STATE.copiedFrom = "";
+      return;
+    }
+    if (AGENTS_STATE.draft && AGENTS_STATE.draftKey === routeId) return;
+    const team = agentsTeamById(routeId);
+    if (!team) {
+      AGENTS_STATE.draft = null;
+      AGENTS_STATE.draftKey = "";
+      return;
+    }
+    AGENTS_STATE.draft = JSON.parse(JSON.stringify(team));
+    AGENTS_STATE.draftKey = routeId;
+    AGENTS_STATE.draftError = "";
+  }
+
+  async function agentsRoute(route) {
+    AGENTS_STATE.error = "";
+    if (route.tab === "teams") {
+      try {
+        await agentsLoadLibrary();
+        if (STATE.route !== route) return;
+        if (!AGENTS_STATE.overview) {
+          try {
+            await agentsLoadOverview();
+          } catch (_) {
+            /* the teams tab still works without the project overview */
+          }
+        }
+        if (STATE.route !== route) return;
+        const projects = AGENTS_STATE.overview?.projects || [];
+        if (!AGENTS_STATE.projectId || !projects.some((project) => project.id === AGENTS_STATE.projectId)) {
+          AGENTS_STATE.projectId = projects[0]?.id || "";
+        }
+        if (route.id) agentsEnsureDraft(route.id);
+        else {
+          AGENTS_STATE.draft = null;
+          AGENTS_STATE.draftKey = "";
+        }
+      } catch (error) {
+        AGENTS_STATE.error = error.message || String(error);
+      }
+      render();
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    AGENTS_STATE.teamError = "";
+    try {
+      await Promise.all([agentsLoadLibrary(), agentsLoadOverview()]);
+      if (STATE.route !== route) return;
+      const projects = AGENTS_STATE.overview?.projects || [];
+      const wanted = route.id || AGENTS_STATE.projectId;
+      const projectId = wanted && (projects.some((project) => project.id === wanted) || route.id) ? wanted : (projects[0]?.id || "");
+      AGENTS_STATE.projectId = projectId;
+      AGENTS_STATE.teamData = null;
+      AGENTS_STATE.teamSig = "";
+      if (projectId) {
+        await agentsLoadTeamFor(projectId, { silent: false });
+        if (STATE.route !== route) return;
+      }
+    } catch (error) {
+      if (STATE.route === route) AGENTS_STATE.error = error.message || String(error);
+    }
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  async function agentsRefreshPage() {
+    try {
+      if (STATE.route.tab === "teams") {
+        await agentsLoadLibrary();
+        if (STATE.route.id) agentsEnsureDraft(STATE.route.id);
+      } else {
+        await Promise.all([agentsLoadLibrary(), agentsLoadOverview()]);
+        if (AGENTS_STATE.projectId) {
+          await agentsLoadTeamFor(AGENTS_STATE.projectId, { silent: true });
+        }
+      }
+      render();
+      toast("已刷新智能体编排数据。", "success");
+    } catch (error) {
+      toast(error.message || String(error), "error", "刷新失败");
+    }
+  }
+
+  function agentsSchedulePoll() {
+    clearTimeout(AGENTS_STATE.pollTimer);
+    AGENTS_STATE.pollTimer = null;
+    const route = STATE.route;
+    if (route.view !== "agents" || route.tab === "teams") return;
+    const data = AGENTS_STATE.teamData;
+    const activity = data?.team?.activity;
+    const run = data?.team?.run;
+    const live = Boolean(activity?.running) || run?.status === "running" || AGENTS_STATE.busy;
+    if (!live || !AGENTS_STATE.projectId) return;
+    const projectId = AGENTS_STATE.projectId;
+    AGENTS_STATE.pollTimer = setTimeout(async () => {
+      if (STATE.route.view !== "agents" || STATE.route.tab === "teams" || AGENTS_STATE.projectId !== projectId) return;
+      try {
+        const next = await api(`/api/projects/${encodeURIComponent(projectId)}/team`);
+        if (STATE.route.view !== "agents" || STATE.route.tab === "teams" || AGENTS_STATE.projectId !== projectId) return;
+        const wasLive = Boolean(AGENTS_STATE.teamData?.team?.activity?.running || AGENTS_STATE.teamData?.team?.run?.status === "running");
+        const nowLive = Boolean(next.team?.activity?.running || next.team?.run?.status === "running");
+        const sig = agentsSignature(next);
+        AGENTS_STATE.teamData = next;
+        AGENTS_STATE.teamError = "";
+        agentsPatchOverviewItem(projectId, next);
+        if (sig !== AGENTS_STATE.teamSig) {
+          AGENTS_STATE.teamSig = sig;
+          if (!$("#modal-root")?.childElementCount) render();
+        }
+        if (wasLive && !nowLive) {
+          await agentsLoadOverview().catch(() => {});
+          await loadCore().catch(() => {});
+          if (STATE.route.view === "agents" && STATE.route.tab !== "teams") render();
+          const run = next.team?.run;
+          if (run?.status === "failed") toast(run.error || run.summary || "智能体已停下，请查看原因。", "warning", "编排已停下");
+          else if (run?.status === "waiting_human" || run?.status === "waiting_confirm") toast(run.summary || "轮到你确认下一步。", "info", "等你确认");
+          else if (run?.status === "completed") toast("任务清单已全部完成。", "success", "编排完成");
+        }
+      } catch (_) {
+        /* keep the last usable snapshot */
+      }
+      agentsSchedulePoll();
+    }, 1500);
+  }
+
+  // ------------------------------------------------------------------
+  // Board rendering
+  // ------------------------------------------------------------------
+
+  function agentsPageHead(activeTab) {
+    return `<div class="page-head"><div class="page-head-copy">
+        <div class="page-kicker">AGENT TEAM / 多智能体编排</div>
+        <h1 class="page-title">智能体编排</h1>
+        <p class="page-desc">主 Agent 拆解目标并把任务分派给子 Agent；任务清单是声明式蓝图，每一步状态都从真实产物推导。人工审核与发布永远由你把关。${helpButton("agents")}</p>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-secondary btn-sm" type="button" data-agents-action="reload">${icon("refresh")}刷新</button>
+        <a class="btn btn-primary btn-sm" href="#/agents/teams/new">${icon("plus")}新建团队方案</a>
+      </div></div>
+      <nav class="library-tabs ag-tabs" aria-label="智能体页面">
+        <a href="#/agents" ${activeTab === "board" ? 'aria-current="page"' : ""}>编排台</a>
+        <a href="#/agents/teams" ${activeTab === "teams" ? 'aria-current="page"' : ""}>团队方案</a>
+      </nav>`;
+  }
+
+  function agentsStatTile(label, value, foot) {
+    return `<div class="ag-stat"><span class="ag-stat-label">${esc(label)}</span><strong class="ag-stat-value">${esc(String(value ?? 0))}</strong><span class="ag-stat-foot">${esc(foot)}</span></div>`;
+  }
+
+  function agentsStatsStrip(stats) {
+    const data = stats || {};
+    return `<section class="ag-stats" aria-label="智能体概览">
+      ${agentsStatTile("视频项目", data.projects, "可编排的项目数")}
+      ${agentsStatTile("运行中", data.running, "正在执行的编排")}
+      ${agentsStatTile("等你确认", data.waiting, "人工关口 / 待确认步骤")}
+      ${agentsStatTile("团队方案", data.teams, "内置与自定义蓝图")}
+    </section>`;
+  }
+
+  function agentsOverviewStatusText(item) {
+    if (item?.running && item.activity) return item.activity.label || "正在处理";
+    const next = item?.next_task;
+    if (!next) return "任务已完成";
+    if (next.status === "waiting_human") return next.action === "publish" ? "等你发布" : "等你审核";
+    if (next.status === "blocked") return `需要处理：${next.label}`;
+    if (next.status === "ready") return next.mode === "confirm" ? `等你确认：${next.label}` : `下一步：${next.label}`;
+    return "等前一步";
+  }
+
+  function agentsProjectItem(project, active) {
+    const done = Number(project.done_count || 0);
+    const total = Number(project.total_count || 0);
+    const percent = total ? Math.max(0, Math.min(100, Math.round(done * 100 / total))) : 0;
+    const key = agentsStatusKey(project.status || (project.running ? "running" : "pending"));
+    return `<li><a class="ag-project${active ? " is-active" : ""}" href="#/agents/projects/${encodeURIComponent(project.id)}"${active ? ' aria-current="page"' : ""}>
+      <div class="ag-project-top"><span class="ag-dot ag-dot--${esc(key)}" aria-hidden="true"></span><strong>${esc(project.title || project.topic || project.id)}</strong></div>
+      <p class="ag-project-team">${esc(project.team_name || "标准创作组")} · ${esc(project.leader_name || "流程主管")}</p>
+      <div class="ag-project-foot"><span class="ag-project-status">${esc(agentsOverviewStatusText(project))}</span><span class="ag-project-progress">${done}/${total}</span></div>
+      <div class="ag-progress" role="presentation"><span style="width:${percent}%"></span></div>
+    </a></li>`;
+  }
+
+  function agentsLeaderStatus(team) {
+    if (team.activity?.running) return ["running", "正在编排"];
+    const next = team.next_task;
+    if (!next) return ["completed", "全部完成"];
+    if (next.status === "waiting_human") return ["waiting_human", next.action === "publish" ? "等你发布" : "等你审核"];
+    if (next.status === "blocked") return ["failed", "需要处理"];
+    if (next.status === "ready" && next.mode === "confirm") return ["waiting_confirm", "等你确认执行"];
+    if (next.status === "ready") return ["ready", "待执行"];
+    return ["pending", "等前一步"];
+  }
+
+  function agentsLeaderDetail(team) {
+    const activity = team.activity;
+    const next = team.next_task;
+    const run = team.run;
+    if (activity?.running) {
+      return `${activity.agent_name || "子 Agent"} 正在${activity.label || activity.step_label || "执行任务"}…`;
+    }
+    if (next) {
+      if (next.status === "waiting_human") return `下一步「${next.label}」需要你亲自确认：${next.summary || ""}`;
+      if (next.status === "blocked") return `「${next.label}」需要先处理：${next.error || next.summary || "请查看任务明细"}`;
+      if (next.status === "ready") {
+        return next.mode === "confirm"
+          ? `下一步「${next.label}」等你确认后执行（${next.agent_name}）。`
+          : `下一步「${next.label}」交给 ${next.agent_name}（${next.action_label || next.action}）。`;
+      }
+    }
+    if (run?.summary) return run.summary;
+    return "还没有运行记录。点击「执行下一步」或「自动运行到关口」开始。";
+  }
+
+  function agentsLeaderActions(data, next, activity, busy) {
+    const disabled = busy ? " disabled" : "";
+    if (activity?.running) {
+      if (activity.cancelling) return `<span class="ag-muted ag-wait-note">${icon("clock")}当前步骤完成后停止</span>`;
+      return `<button class="btn btn-secondary btn-sm" type="button" data-agents-action="cancel"${disabled}>${icon("close")}停止排队</button>`;
+    }
+    if (!next) return `<span class="ag-done-note">${icon("check-circle")}所有任务已完成</span>`;
+    if (next.status === "waiting_human") {
+      const label = next.action === "publish" ? "去发布" : "去审核成片";
+      return `<a class="btn btn-primary btn-sm" href="#/projects/${encodeURIComponent(data.project.id)}">${icon("arrow-right")}${label}</a>`;
+    }
+    if (next.status === "blocked") {
+      return `<button class="btn btn-primary btn-sm" type="button" data-agents-action="step"${disabled}>${icon("refresh")}重试「${esc(next.label)}」</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-agents-action="auto"${disabled}>${icon("play")}自动运行到关口</button>`;
+    }
+    if (next.status === "ready") {
+      if (next.mode === "confirm") {
+        return `<button class="btn btn-primary btn-sm" type="button" data-agents-action="step"${disabled}>${icon("play")}确认并执行「${esc(next.label)}」</button>`;
+      }
+      return `<button class="btn btn-primary btn-sm" type="button" data-agents-action="auto"${disabled}>${icon("play")}自动运行到关口</button>
+        <button class="btn btn-secondary btn-sm" type="button" data-agents-action="step"${disabled}>${icon("arrow-right")}只执行「${esc(next.label)}」</button>`;
+    }
+    return `<span class="ag-muted ag-wait-note">${icon("clock")}等前一步完成</span>`;
+  }
+
+  function agentsGateCallout(data, next) {
+    if (!next || !["waiting_human", "blocked"].includes(next.status)) return "";
+    const projectId = encodeURIComponent(data.project.id);
+    if (next.status === "waiting_human") {
+      const isPublish = next.action === "publish";
+      return `<div class="ag-gate ag-gate--human" role="status">
+        <span class="ag-gate-icon">${icon("shield")}</span>
+        <div><strong>${isPublish ? "轮到你发布" : "轮到你确认"}</strong><p>${esc(next.summary || (isPublish ? "选择账号与可见范围后逐条确认提交。" : "看片并决定通过或退回。"))} Agent 不会替你通过审核或自动发布。</p></div>
+        <a class="btn btn-primary btn-sm" href="#/projects/${projectId}">${icon("arrow-right")}${isPublish ? "打开项目发布" : "打开项目审核"}</a>
+      </div>`;
+    }
+    return `<div class="ag-gate ag-gate--blocked" role="status">
+      <span class="ag-gate-icon">${icon("alert-triangle")}</span>
+      <div><strong>「${esc(next.label)}」需要先处理</strong><p>${esc(next.error || next.summary || "请查看任务明细")}</p></div>
+      <a class="btn btn-secondary btn-sm" href="#/projects/${projectId}">${icon("arrow-right")}打开项目查看</a>
+    </div>`;
+  }
+
+  function agentsTeamSelect(team) {
+    const teams = AGENTS_STATE.teamsView?.teams || [];
+    const selected = team.team_id || "standard";
+    const options = teams.map((item) => `<option value="${esc(item.id)}" ${item.id === selected ? "selected" : ""}>${esc(item.name)}${item.builtin ? "" : " · 自定义"}</option>`).join("");
+    return `<label class="field ag-bind-field"><span class="field-label">团队方案</span>
+      <span class="select-wrap"><select class="select-input select-input--sm" id="agents-bind-team" ${team.activity?.running ? "disabled" : ""}>${options}</select><span class="select-chevron">${icon("chevron-down")}</span></span>
+      <a class="btn btn-ghost btn-sm" href="#/agents/teams/${encodeURIComponent(team.team_id || "standard")}">${icon("pen")}查看方案</a>
+    </label>`;
+  }
+
+  function agentsBoardMain(data, projectItem) {
+    const team = data.team;
+    const blueprint = team.blueprint || {};
+    const tasks = team.tasks || [];
+    const activity = team.activity || null;
+    const next = team.next_task || null;
+    const busy = Boolean(AGENTS_STATE.busy || activity?.running);
+    const done = tasks.filter((task) => ["done", "skipped"].includes(task.status)).length;
+    const total = tasks.length;
+    const percent = total ? Math.round(done * 100 / total) : 0;
+    const [leaderStatus, leaderLabel] = agentsLeaderStatus(team);
+    const leader = team.leader || (team.agents || []).find((agent) => agent.role === "leader") || {};
+    const elapsed = activity?.running
+      ? `<span class="work-elapsed ag-elapsed" data-work-since="${Number(Date.parse(activity.since)) || 0}"><span class="work-clock">${esc(elapsedSince(activity.since))}</span></span>`
+      : "";
+    return `
+      <section class="ag-leader panel" aria-label="主 Agent">
+        <div class="ag-leader-main">
+          ${agentsAvatar({ ...leader, role: "leader" }, "ag-avatar--xl")}
+          <div class="ag-leader-copy">
+            <span class="overline">MAIN AGENT / 主 Agent</span>
+            <h2 class="ag-leader-name">${esc(leader.name || "流程主管")}<span class="ag-role-chip">${esc(blueprint.name || "标准创作组")}</span></h2>
+            <p class="ag-leader-duty">${esc(leader.duty || "")}</p>
+            <p class="ag-leader-detail">${esc(agentsLeaderDetail(team))}</p>
+            <p class="ag-leader-target">项目：<a class="text-link" href="#/projects/${esc(encodeURIComponent(data.project.id))}">${esc(data.project.title || data.project.name || data.project.id)}</a><span class="ag-sep">·</span>${esc(data.project.topic || "")}</p>
+          </div>
+          <div class="ag-leader-side">
+            ${agentsStatusBadge(leaderStatus, leaderLabel)}
+            ${elapsed}
+            <div class="ag-progress-block"><div class="ag-progress-head"><span>任务进度</span><strong>${done}/${total}</strong></div><div class="ag-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div></div>
+          </div>
+        </div>
+        <div class="ag-leader-bar">
+          ${agentsTeamSelect(team)}
+          <div class="ag-actions">${agentsLeaderActions(data, next, activity, AGENTS_STATE.busy)}</div>
+        </div>
+        ${activity?.running ? `<p class="ag-live-line" role="status"><span class="spinner" aria-hidden="true"></span><span><strong>${esc(activity.agent_name || "子 Agent")}</strong> · ${esc(activity.label || activity.step_label || "正在执行")}</span>${activity.cancelling ? '<span class="ag-cancel-note">收到停止请求：当前步骤完成后停止</span>' : ""}</p>` : ""}
+      </section>
+      ${agentsGateCallout(data, next)}
+      ${agentsPlanPanel(data)}
+      ${agentsOrgPanel(team)}
+      ${agentsRunPanel(team)}
+    `;
+  }
+
+  function agentsBoardPage() {
+    if (AGENTS_STATE.error && !AGENTS_STATE.overview) {
+      return `<div class="agents-page" id="agents-page">${agentsPageHead("board")}
+        <section class="panel"><div class="state-card"><div class="state-card-icon">${icon("alert-triangle")}</div><h2 class="state-card-title">无法读取智能体编排</h2><p class="state-card-text">${esc(AGENTS_STATE.error)}</p><div class="state-card-actions"><button class="btn btn-primary" type="button" data-agents-action="reload">${icon("refresh")}重试</button></div></div></section></div>`;
+    }
+    if (!AGENTS_STATE.overview) {
+      return `<div class="agents-page" id="agents-page">${agentsPageHead("board")}
+        <div class="state-card"><div class="loader-visual" style="margin-bottom:8px"><span class="loader-orbit"></span><span class="loader-orbit loader-orbit--two"></span><span class="loader-core">${icon("team")}</span></div><h2 class="state-card-title">正在读取智能体编排</h2><p class="state-card-text">汇总团队方案、项目任务与运行记录…</p></div></div>`;
+    }
+    const projects = AGENTS_STATE.overview.projects || [];
+    if (!projects.length) {
+      return `<div class="agents-page" id="agents-page">${agentsPageHead("board")}${agentsStatsStrip(AGENTS_STATE.overview.stats)}
+        <section class="panel">${emptyStateHtml({ iconName: "team", kicker: "AGENT TEAM", title: "还没有可以编排的视频项目", text: "先创建一个视频项目，智能体团队就会为它生成任务清单。", actionsHtml: `<a class="btn btn-primary" href="#/projects">${icon("projects")}去项目页</a><button class="btn btn-secondary" type="button" data-action="new-project">${icon("plus")}新建视频</button>`, tile: true })}</section></div>`;
+    }
+    const item = projects.find((project) => project.id === AGENTS_STATE.projectId) || projects[0];
+    const data = AGENTS_STATE.teamData && AGENTS_STATE.teamProjectId === item.id ? AGENTS_STATE.teamData : null;
+    let main;
+    if (AGENTS_STATE.teamError) {
+      main = `<section class="panel"><div class="state-card"><div class="state-card-icon">${icon("alert-triangle")}</div><h2 class="state-card-title">无法读取这个项目的智能体</h2><p class="state-card-text">${esc(AGENTS_STATE.teamError)}</p><div class="state-card-actions"><button class="btn btn-primary" type="button" data-agents-action="reload">${icon("refresh")}重试</button></div></div></section>`;
+    } else if (!data) {
+      main = `<section class="panel"><p class="ag-loading"><span class="spinner"></span>正在读取项目任务清单…</p></section>`;
+    } else {
+      main = agentsBoardMain(data, item);
+    }
+    return `<div class="agents-page" id="agents-page" data-agents-page="board">
+      ${agentsPageHead("board")}
+      ${agentsStatsStrip(AGENTS_STATE.overview.stats)}
+      <div class="ag-layout">
+        <aside class="ag-side panel" aria-label="选择项目">
+          <div class="panel-head"><div><div class="panel-kicker">PROJECTS / 项目</div><h2 class="panel-title panel-title-sm">选择要编排的项目</h2></div></div>
+          <div class="panel-body"><ul class="ag-project-list">${projects.map((project) => agentsProjectItem(project, project.id === item.id)).join("")}</ul></div>
+        </aside>
+        <main class="ag-main">${main}</main>
+      </div>
+    </div>`;
+  }
+
+  function agentsTaskCard(task, index, context) {
+    const status = task.status === "running" || (context.activity?.running && context.activity.stage === task.id) ? "running" : task.status;
+    const isNext = context.nextId === task.id && !["done", "skipped"].includes(status) && !context.activity?.running;
+    const isRunning = status === "running";
+    const deps = (task.depends_on || []).map((id) => context.labelOf.get(id) || id);
+    const modeLabel = agentsModeLabel(task.mode, task.action);
+    const costLabel = AGENTS_COST_LABEL[task.cost] || task.cost;
+    let displayLabel = task.status_label || agentsStepLabel(status);
+    if (task.mode === "confirm" && task.status === "ready" && isNext) displayLabel = "等你确认";
+    if (task.mode === "human" && task.status === "waiting_human") displayLabel = "等你确认";
+    return `<li class="ag-task ag-task--${esc(status)}${isNext ? " is-next" : ""}${isRunning ? " is-running" : ""}">
+      <div class="ag-task-marker" aria-hidden="true">${status === "done" ? icon("check") : status === "blocked" || status === "failed" ? icon("alert-triangle") : isRunning ? '<span class="spinner"></span>' : String(index + 1)}</div>
+      <div class="ag-task-body">
+        <div class="ag-task-head">
+          <strong>${esc(task.label)}</strong>
+          <span class="ag-chip">${icon("pen")}${esc(task.agent_name)}</span>
+          <span class="ag-chip ag-chip--mode">${esc(modeLabel)}</span>
+          <span class="ag-chip ag-chip--cost-${esc(task.cost)}">${esc(costLabel)}</span>
+          ${task.optional ? '<span class="ag-chip ag-chip--soft">可选</span>' : ""}
+          ${isNext ? '<span class="ag-chip ag-chip--next">下一步</span>' : ""}
+        </div>
+        ${task.description ? `<p class="ag-task-desc">${esc(task.description)}</p>` : ""}
+        <div class="ag-task-meta">
+          <span>动作 · ${esc(task.action_label || task.action)}</span>
+          <span>${deps.length ? `依赖 · ${esc(deps.join("、"))}` : "无前置依赖"}</span>
+          ${task.attempts ? `<span>已尝试 ${esc(task.attempts)} 次</span>` : ""}
+          <span class="ag-status ag-status--${esc(agentsStatusKey(status))}">${esc(displayLabel)}</span>
+        </div>
+        ${task.summary ? `<p class="ag-task-summary">${esc(task.summary)}</p>` : ""}
+        ${task.error ? `<p class="ag-task-error">${icon("alert-circle")}<span>${esc(task.error)}</span></p>` : ""}
+      </div>
+    </li>`;
+  }
+
+  function agentsPlanPanel(data) {
+    const team = data.team;
+    const tasks = team.tasks || [];
+    const activity = team.activity || null;
+    const next = team.next_task || null;
+    const done = tasks.filter((task) => ["done", "skipped"].includes(task.status)).length;
+    const labelOf = new Map(tasks.map((task) => [task.id, task.label]));
+    const context = { nextId: next?.id || "", activity, labelOf };
+    const suggestions = data.suggestions || [];
+    return `<section class="panel ag-plan" aria-label="任务编排清单">
+      <div class="panel-head"><div>
+          <div class="panel-kicker">TASK DAG / 声明式任务</div>
+          <h2 class="panel-title panel-title-sm">任务编排清单</h2>
+          <p class="panel-sub">任务来自「${esc(team.blueprint?.name || "团队方案")}」，按依赖拓扑排序；完成状态来自真实产物与运行记录，不单独保存一份状态。</p>
+        </div><span class="ag-plan-count">${done}/${tasks.length} 已完成</span></div>
+      <div class="panel-body">
+        <ol class="ag-tasks">${tasks.map((task, index) => agentsTaskCard(task, index, context)).join("")}</ol>
+        ${suggestions.length ? `<details class="ag-suggestions"><summary>${icon("image")}查看 ${suggestions.length} 幕配图建议 <span class="ag-muted">（只有带「允许托管使用」标签的图片会被自动绑定）</span></summary>
+          <ul>${suggestions.map((item) => `<li><strong>第 ${Number(item.scene) + 1} 幕 · ${esc(item.headline || "")}</strong><span>${esc(item.name || item.asset_id)} · ${esc(item.license || "未标注许可，请核实使用权")}</span></li>`).join("")}</ul></details>` : ""}
+      </div>
+    </section>`;
+  }
+
+  function agentsAgentCard(agent) {
+    const tasks = agent.tasks || [];
+    const statusKey = agentsStatusKey(agent.status === "human" ? "waiting_human" : agent.status === "working" ? "running" : agent.status === "waiting" ? "pending" : agent.status === "ready" ? "ready" : agent.status === "blocked" ? "failed" : agent.status === "done" ? "done" : "pending");
+    const taskChips = tasks.map((task) => {
+      const key = agentsStatusKey(task.status === "waiting_human" ? "waiting_human" : task.status === "running" ? "running" : task.status === "blocked" ? "failed" : task.status === "done" ? "done" : task.status === "skipped" ? "done" : "pending");
+      return `<span class="ag-task-chip ag-task-chip--${esc(key)}" title="${esc(task.summary || task.error || agentsStepLabel(task.status))}">${esc(task.label)}</span>`;
+    }).join("");
+    return `<article class="ag-agent ag-agent--${esc(agentsStatusKey(agent.status === "human" ? "waiting_human" : agent.status === "working" ? "running" : agent.status))}${agent.role === "leader" ? " ag-agent--leader" : ""}">
+      <div class="ag-agent-head">
+        ${agentsAvatar(agent)}
+        <div class="ag-agent-title">
+          <div class="ag-agent-name-row"><strong>${esc(agent.name)}</strong><span class="ag-role-chip ag-role-chip--${esc(agent.role || "specialist")}">${agent.role === "leader" ? "主 Agent" : "子 Agent"}</span></div>
+          <span class="ag-status ag-status--${esc(statusKey)}">${esc(agent.status_label || AGENTS_AGENT_STATUS[agent.status] || agent.status)}</span>
+        </div>
+      </div>
+      <p class="ag-agent-duty">${esc(agent.duty || "")}</p>
+      <p class="ag-agent-detail">${esc(agent.detail || "")}</p>
+      ${taskChips ? `<div class="ag-task-chips">${taskChips}</div>` : ""}
+      ${agent.instructions ? `<details class="ag-agent-note"><summary>职责说明</summary><p>${esc(agent.instructions)}</p></details>` : ""}
+    </article>`;
+  }
+
+  function agentsTreeHtml(team) {
+    const agents = team.agents || [];
+    const leader = agents.find((agent) => agent.role === "leader");
+    const childrenOf = (id) => agents.filter((agent) => (agent.reports_to || "") === (id || ""));
+    const renderNode = (agent, depth) => {
+      const children = childrenOf(agent.id);
+      return `<li class="ag-node" data-depth="${depth}">
+        ${agentsAgentCard(agent)}
+        ${children.length ? `<ul class="ag-children">${children.map((child) => renderNode(child, depth + 1)).join("")}</ul>` : ""}
+      </li>`;
+    };
+    const roots = agents.filter((agent) => !agent.reports_to);
+    const ordered = leader ? [leader, ...roots.filter((agent) => agent.id !== leader.id)] : roots;
+    return `<ul class="ag-tree">${ordered.map((root) => renderNode(root, 0)).join("")}</ul>`;
+  }
+
+  function agentsOrgPanel(team) {
+    const agents = team.agents || [];
+    const leader = agents.find((agent) => agent.role === "leader");
+    const descendants = agents.filter((agent) => agent.role !== "leader");
+    return `<section class="panel ag-org" aria-label="主子 Agent 层级">
+      <div class="panel-head"><div>
+          <div class="panel-kicker">HIERARCHY / 主子 Agent</div>
+          <h2 class="panel-title panel-title-sm">主 Agent 与子 Agent</h2>
+          <p class="panel-sub">${leader ? `主 Agent「${esc(leader.name)}」负责分派与检查；` : ""}${descendants.length} 个子 Agent 按汇报关系组成层级，每个 Agent 只看到自己的任务与交接。</p>
+        </div><a class="btn btn-secondary btn-sm" href="#/agents/teams/${encodeURIComponent(team.team_id || "standard")}">${icon("pen")}调整团队方案</a></div>
+      <div class="panel-body">${agents.length ? agentsTreeHtml(team) : `<p class="ag-muted">这个团队方案还没有启用的 Agent。</p>`}</div>
+    </section>`;
+  }
+
+  function agentsRunPanel(team) {
+    const run = team.run;
+    const history = team.history || [];
+    const handoffs = (team.handoffs || []).slice(-12).reverse();
+    const events = (run?.events || []).slice().reverse();
+    const steps = run?.steps || [];
+    return `<section class="panel ag-runs" aria-label="运行记录与交接">
+      <div class="panel-head"><div>
+          <div class="panel-kicker">RUNS / 可观察性</div>
+          <h2 class="panel-title panel-title-sm">交接与运行日志</h2>
+          <p class="panel-sub">每次编排都保存步骤快照与事件日志，便于回看「谁把什么交给了谁」；中断或失败后会停下等你处理。</p>
+        </div>${run ? agentsStatusBadge(run.status, agentsRunStatusLabel(run.status)) : ""}</div>
+      <div class="panel-body">
+        ${run ? `<div class="ag-run-current">
+          <div class="ag-run-head"><strong>最近一次运行</strong><span class="ag-muted">${esc(run.mode === "auto" ? "自动运行" : "单步执行")} · ${esc(fmtDate(run.created_at))}${run.finished_at ? ` → ${esc(fmtDate(run.finished_at))}` : ""}</span></div>
+          <p class="ag-run-summary">${esc(run.summary || "")}</p>
+          ${run.error ? `<p class="ag-task-error">${icon("alert-circle")}<span>${esc(run.error)}</span></p>` : ""}
+          ${steps.length ? `<details class="ag-run-steps" ${["failed", "waiting_confirm"].includes(run.status) ? "open" : ""}><summary>步骤快照 · ${steps.length} 项</summary>
+            <ol>${steps.map((step) => `<li><span class="ag-status ag-status--${esc(agentsStatusKey(step.status))}">${esc(step.status === "waiting_human" ? "等你确认" : agentsStepLabel(step.status))}</span><strong>${esc(step.label)}</strong><span class="ag-muted">${esc(step.agent_name || "")}${step.attempts ? ` · 第 ${step.attempts} 次` : ""}</span>${step.summary ? `<p>${esc(step.summary)}</p>` : ""}${step.error ? `<p class="ag-task-error">${icon("alert-circle")}<span>${esc(step.error)}</span></p>` : ""}</li>`).join("")}</ol>
+          </details>` : ""}
+          ${events.length ? `<details class="ag-run-events" ${["failed", "waiting_human", "waiting_confirm"].includes(run.status) ? "open" : ""}><summary>事件日志 · ${events.length} 条</summary>
+            <ol>${events.map((event) => `<li class="ag-event ag-event--${esc(event.kind)}"><time>${esc(fmtDate(event.at))}</time><span class="ag-event-agent">${esc(event.agent_name || "主 Agent")}</span><p>${esc(event.message)}</p></li>`).join("")}</ol>
+          </details>` : ""}
+        </div>` : `<p class="ag-muted">还没有运行记录。点击「执行下一步」或「自动运行到关口」开始。</p>`}
+        ${handoffs.length ? `<div class="ag-handoffs"><h3>最近交接</h3><ol>${handoffs.map((handoff) => `<li><span>${esc(agentsAgentName(team, handoff.from || "director"))} → ${esc(agentsAgentName(team, handoff.to))}</span><p>${esc(handoff.message)}</p><time>${esc(fmtDate(handoff.at))}</time></li>`).join("")}</ol></div>` : ""}
+        ${history.length ? `<details class="ag-history"><summary>历史运行 · ${history.length} 次</summary><ol>${history.map((item) => `<li><div class="ag-history-head"><strong>${esc(agentsRunStatusLabel(item.status))}</strong><span class="ag-muted">${esc(item.mode === "auto" ? "自动运行" : "单步执行")} · ${esc(fmtDate(item.created_at))}</span></div><p>${esc(item.summary || item.error || "")}</p></li>`).join("")}</ol></details>` : ""}
+      </div>
+    </section>`;
+  }
+
+  // ------------------------------------------------------------------
+  // Team blueprint list / detail / editor
+  // ------------------------------------------------------------------
+
+  function agentsTeamCard(team) {
+    const agents = team.agents || [];
+    const leader = agents.find((agent) => agent.role === "leader");
+    const specialists = agents.filter((agent) => agent.role !== "leader" && agent.enabled !== false);
+    const tasks = team.tasks || [];
+    const enabledTasks = tasks.filter((task) => task.enabled !== false).length;
+    const projectName = AGENTS_STATE.teamData?.project?.title || AGENTS_STATE.projectId || "";
+    return `<article class="ag-team-card${team.builtin ? " is-builtin" : ""}">
+      <div class="ag-team-card-head">
+        <div>
+          <div class="ag-team-badges"><span class="ag-chip ag-chip--${team.builtin ? "builtin" : "custom"}">${team.builtin ? "内置方案" : "自定义方案"}</span><span class="ag-chip ag-chip--soft">${team.pattern === "sequential" ? "顺序执行" : "主子层级"}</span></div>
+          <h2 class="ag-team-card-title"><a href="#/agents/teams/${encodeURIComponent(team.id)}">${esc(team.name)}</a></h2>
+        </div>
+        <code class="code-chip">${esc(team.id)}</code>
+      </div>
+      <p class="ag-team-card-desc">${esc(team.description || "还没有说明。")}</p>
+      <div class="ag-team-card-stats"><span>${icon("projects")}${agents.length} 个 Agent</span><span>${icon("check-circle")}${enabledTasks} / ${tasks.length} 个启用任务</span></div>
+      <div class="ag-team-chain" aria-label="Agent 列表">${leader ? `${agentsAvatar(leader)}<strong>${esc(leader.name)}</strong>` : ""}${specialists.length ? `<span class="ag-chain-arrow">→</span>${specialists.map((agent) => `<span class="ag-chain-agent">${esc(agent.name)}</span>`).join("")}` : ""}</div>
+      <div class="ag-team-card-actions">
+        <a class="btn btn-secondary btn-sm" href="#/agents/teams/${encodeURIComponent(team.id)}">${icon(team.builtin ? "document" : "pen")}${team.builtin ? "查看方案" : "编辑方案"}</a>
+        <button class="btn btn-secondary btn-sm" type="button" data-agents-action="copy-team" data-id="${esc(team.id)}">${icon("plus")}复制</button>
+        ${AGENTS_STATE.projectId ? `<button class="btn btn-ghost btn-sm" type="button" data-agents-action="apply-team" data-id="${esc(team.id)}">${icon("arrow-right")}应用到${projectName ? `「${esc(projectName)}」` : "当前项目"}</button>` : ""}
+        ${team.builtin ? "" : `<button class="btn btn-ghost btn-sm ag-danger" type="button" data-agents-action="delete-team" data-id="${esc(team.id)}">${icon("trash")}删除</button>`}
+      </div>
+    </article>`;
+  }
+
+  function agentsTeamReadOnlyPage(team) {
+    const agents = team.agents || [];
+    const tasks = team.tasks || [];
+    const labelOf = new Map(tasks.map((task) => [task.id, task.label]));
+    return `<div class="agents-page" id="agents-page" data-agents-page="teams">
+      ${agentsPageHead("teams")}
+      <div class="ag-team-detail">
+        <a class="back-link" href="#/agents/teams">${icon("arrow-left")}全部团队方案</a>
+        <section class="panel">
+          <div class="panel-head"><div>
+            <div class="ag-team-badges"><span class="ag-chip ag-chip--builtin">内置方案</span><span class="ag-chip ag-chip--soft">${team.pattern === "sequential" ? "顺序执行" : "主子层级"}</span><code class="code-chip">${esc(team.id)}</code></div>
+            <h1 class="panel-title">${esc(team.name)}</h1>
+            <p class="panel-sub">${esc(team.description || "")}</p>
+          </div><div class="ag-actions">
+            <button class="btn btn-primary btn-sm" type="button" data-agents-action="copy-team" data-id="${esc(team.id)}">${icon("plus")}复制并编辑</button>
+            ${AGENTS_STATE.projectId ? `<button class="btn btn-secondary btn-sm" type="button" data-agents-action="apply-team" data-id="${esc(team.id)}">${icon("arrow-right")}应用到当前项目</button>` : ""}
+          </div></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><div><div class="panel-kicker">AGENTS / 成员</div><h2 class="panel-title panel-title-sm">主 Agent 与子 Agent（${agents.length}）</h2></div></div>
+          <div class="panel-body"><ul class="ag-readonly-list">${agents.map((agent) => `<li>
+            <div class="ag-agent-head">${agentsAvatar(agent)}<div class="ag-agent-title"><div class="ag-agent-name-row"><strong>${esc(agent.name)}</strong><span class="ag-role-chip ag-role-chip--${esc(agent.role)}">${agent.role === "leader" ? "主 Agent" : "子 Agent"}</span><code class="code-chip">${esc(agent.id)}</code>${agent.enabled === false ? '<span class="ag-chip ag-chip--soft">已停用</span>' : ""}</div><span class="ag-muted">${agent.role === "leader" ? "编排与分派" : `汇报给 ${esc(agentsAgentName(team, agent.reports_to))}`}</span></div></div>
+            <p class="ag-agent-duty">${esc(agent.duty || "")}</p>
+            ${agent.instructions ? `<p class="ag-agent-detail">${esc(agent.instructions)}</p>` : ""}
+          </li>`).join("")}</ul></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><div><div class="panel-kicker">TASKS / 声明式任务</div><h2 class="panel-title panel-title-sm">任务清单与依赖（${tasks.length}）</h2><p class="panel-sub">人工审核与发布固定为「人工关口」：Agent 不会替你通过审核或自动发布。</p></div></div>
+          <div class="panel-body"><ol class="ag-readonly-tasks">${tasks.map((task, index) => {
+            const info = agentsActionInfo(task.action);
+            return `<li class="${task.enabled === false ? "is-disabled" : ""}">
+              <span class="ag-task-order">${index + 1}</span>
+              <div>
+                <div class="ag-task-head"><strong>${esc(task.label)}</strong><span class="ag-chip">${icon("pen")}${esc(agentsAgentName(team, task.agent))}</span><span class="ag-chip ag-chip--mode">${esc(agentsModeLabel(task.mode, task.action))}</span><span class="ag-chip ag-chip--cost-${esc(info?.cost || "local")}">${esc(AGENTS_COST_LABEL[info?.cost] || "")}</span>${task.optional ? '<span class="ag-chip ag-chip--soft">可选</span>' : ""}${task.enabled === false ? '<span class="ag-chip ag-chip--soft">已停用</span>' : ""}</div>
+                <p class="ag-task-desc">${esc(task.description || info?.description || "")}</p>
+                <div class="ag-task-meta"><span>动作 · ${esc(agentsActionLabel(task.action))}</span><span>${(task.depends_on || []).length ? `依赖 · ${esc(task.depends_on.map((id) => labelOf.get(id) || id).join("、"))}` : "无前置依赖"}</span></div>
+              </div>
+            </li>`;
+          }).join("")}</ol></div>
+        </section>
+      </div>
+    </div>`;
+  }
+
+  function agentsEditorAgents(draft) {
+    const agents = draft.agents || [];
+    const leader = agents.find((agent) => agent.role === "leader");
+    return agents.map((agent, index) => {
+      const isLeader = agent.role === "leader";
+      const reportsOptions = agents
+        .filter((item) => item.id !== agent.id)
+        .map((item) => `<option value="${esc(item.id)}" ${agent.reports_to === item.id ? "selected" : ""}>${esc(item.name || item.id)}${item.role === "leader" ? "（主 Agent）" : ""}</option>`)
+        .join("");
+      return `<li class="ag-edit-row" data-agent-index="${index}">
+        <div class="ag-edit-row-head">
+          ${agentsAvatar(agent)}
+          <div class="ag-edit-row-title"><strong>${esc(agent.name || agent.id)}</strong><code class="code-chip">${esc(agent.id)}</code></div>
+          <label class="ag-inline-check"><input type="checkbox" data-agent-field="enabled" ${agent.enabled !== false ? "checked" : ""} ${isLeader ? "disabled" : ""}><span>启用</span></label>
+          ${isLeader ? '<span class="ag-role-chip ag-role-chip--leader">主 Agent</span>' : `<button class="btn btn-ghost btn-sm" type="button" data-agents-action="remove-agent" data-index="${index}">${icon("trash")}移除</button>`}
+        </div>
+        <div class="field-grid ag-edit-grid">
+          <label class="field"><span class="field-label">名称</span><input class="text-input" type="text" data-agent-field="name" maxlength="24" value="${esc(agent.name || "")}" placeholder="例如：脚本分镜"></label>
+          <label class="field"><span class="field-label">角色</span><span class="select-wrap"><select class="select-input" data-agent-field="role" ${isLeader ? "disabled" : ""}><option value="leader" ${isLeader ? "selected" : ""}>主 Agent（编排）</option><option value="specialist" ${!isLeader ? "selected" : ""}>子 Agent（执行）</option></select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+          <label class="field"><span class="field-label">汇报对象</span><span class="select-wrap"><select class="select-input" data-agent-field="reports_to" ${isLeader ? "disabled" : ""}><option value="">${isLeader ? "无（团队主 Agent）" : "请选择汇报对象"}</option>${isLeader ? "" : reportsOptions}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+          <label class="field"><span class="field-label">职责（一句话）</span><input class="text-input" type="text" data-agent-field="duty" maxlength="80" value="${esc(agent.duty || "")}" placeholder="决定这个 Agent 负责什么"></label>
+        </div>
+        <label class="field"><span class="field-label">工作指令（随任务一起交给 Agent）</span><textarea class="text-area ag-textarea-sm" data-agent-field="instructions" maxlength="2000" rows="2" placeholder="补充这个 Agent 的工作方式、边界与注意事项">${esc(agent.instructions || "")}</textarea></label>
+      </li>`;
+    }).join("");
+  }
+
+  function agentsEditorTasks(draft) {
+    const actions = AGENTS_STATE.teamsView?.actions || [];
+    const agents = draft.agents || [];
+    const tasks = draft.tasks || [];
+    const leader = agents.find((agent) => agent.role === "leader");
+    return tasks.map((task, index) => {
+      const info = agentsActionInfo(task.action);
+      const actionOptions = actions.map((item) => `<option value="${esc(item.id)}" ${item.id === task.action ? "selected" : ""}>${esc(item.label)}${item.human_gate ? " · 人工关口" : item.cost === "paid" ? " · 可能计费" : " · 本地"}</option>`).join("");
+      const agentOptions = agents.map((agent) => `<option value="${esc(agent.id)}" ${task.agent === agent.id ? "selected" : ""}>${esc(agent.name || agent.id)}${agent.role === "leader" ? "（主 Agent）" : ""}</option>`).join("");
+      const modeSelect = info?.human_gate
+        ? `<select class="select-input" data-task-field="mode" disabled><option value="human" selected>人工关口（只能由你操作）</option></select>`
+        : `<select class="select-input" data-task-field="mode"><option value="auto" ${task.mode !== "confirm" ? "selected" : ""}>自动执行</option><option value="confirm" ${task.mode === "confirm" ? "selected" : ""}>执行前需要我确认</option></select>`;
+      const deps = tasks.filter((item) => item.id !== task.id).map((item) => `<label class="ag-dep-check"><input type="checkbox" data-task-field="depends_on" data-dep="${esc(item.id)}" ${(task.depends_on || []).includes(item.id) ? "checked" : ""}><span>${esc(item.label || item.id)}</span></label>`).join("");
+      return `<li class="ag-edit-row" data-task-index="${index}">
+        <div class="ag-edit-row-head">
+          <span class="ag-task-order">${index + 1}</span>
+          <div class="ag-edit-row-title"><strong>${esc(task.label || "未命名任务")}</strong><code class="code-chip">${esc(task.id)}</code>${info ? `<span class="ag-chip ag-chip--cost-${esc(info.cost)}">${esc(AGENTS_COST_LABEL[info.cost] || info.cost)}</span>` : ""}</div>
+          <div class="ag-edit-row-tools">
+            <button class="btn btn-ghost btn-sm" type="button" data-agents-action="move-task" data-index="${index}" data-dir="-1" ${index === 0 ? "disabled" : ""} aria-label="上移任务">↑ 上移</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-agents-action="move-task" data-index="${index}" data-dir="1" ${index === tasks.length - 1 ? "disabled" : ""} aria-label="下移任务">↓ 下移</button>
+            <button class="btn btn-ghost btn-sm" type="button" data-agents-action="remove-task" data-index="${index}">${icon("trash")}移除</button>
+          </div>
+        </div>
+        <div class="field-grid ag-edit-grid">
+          <label class="field"><span class="field-label">任务名称</span><input class="text-input" type="text" data-task-field="label" maxlength="24" value="${esc(task.label || "")}"></label>
+          <label class="field"><span class="field-label">动作（真实能力）</span><span class="select-wrap"><select class="select-input" data-task-field="action">${actionOptions}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+          <label class="field"><span class="field-label">负责 Agent</span><span class="select-wrap"><select class="select-input" data-task-field="agent">${agentOptions}</select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+          <label class="field"><span class="field-label">执行方式</span><span class="select-wrap">${modeSelect}<span class="select-chevron">${icon("chevron-down")}</span></span></label>
+        </div>
+        <label class="field"><span class="field-label">任务说明</span><input class="text-input" type="text" data-task-field="description" maxlength="200" value="${esc(task.description || "")}"></label>
+        <div class="ag-edit-deps"><span class="field-label">依赖任务（全部完成后才会执行；留空表示可立即开始）</span><div class="ag-dep-checks">${deps || '<span class="ag-muted">没有其他任务</span>'}</div></div>
+        <div class="ag-edit-checkrow">
+          <label class="ag-inline-check"><input type="checkbox" data-task-field="optional" ${task.optional ? "checked" : ""}><span>可选任务（失败时跳过，不阻塞后续）</span></label>
+          <label class="ag-inline-check"><input type="checkbox" data-task-field="enabled" ${task.enabled !== false ? "checked" : ""}><span>启用</span></label>
+        </div>
+      </li>`;
+    }).join("");
+  }
+
+  function agentsTeamEditorPage(draft, isNew) {
+    const agents = draft.agents || [];
+    const tasks = draft.tasks || [];
+    return `<div class="agents-page" id="agents-page" data-agents-page="teams">
+      ${agentsPageHead("teams")}
+      <form class="ag-team-editor" data-agents-editor novalidate>
+        <div class="ag-team-detail">
+          <a class="back-link" href="#/agents/teams">${icon("arrow-left")}全部团队方案</a>
+          <section class="panel">
+            <div class="panel-head"><div>
+              <div class="panel-kicker">${isNew ? "NEW TEAM / 新建团队方案" : "EDIT TEAM / 编辑团队方案"}</div>
+              <h1 class="panel-title">${esc(isNew ? "设计你的 Agent Team" : draft.name || "团队方案")}</h1>
+              <p class="panel-sub">声明式配置：先定义主 Agent 和子 Agent，再用任务与依赖描述工作流。人工审核与发布固定为人工关口，不能交给 Agent 自动执行。</p>
+            </div><code class="code-chip">${esc(draft.id || "保存后生成 ID")}</code></div>
+            <div class="panel-body">
+              <div class="field-grid ag-edit-grid">
+                <label class="field"><span class="field-label">方案名称</span><input class="text-input" type="text" maxlength="40" data-team-field="name" value="${esc(draft.name || "")}" placeholder="例如：标准创作组"></label>
+                <label class="field"><span class="field-label">协作模式</span><span class="select-wrap"><select class="select-input" data-team-field="pattern"><option value="hierarchical" ${draft.pattern !== "sequential" ? "selected" : ""}>hierarchical · 主子层级（主 Agent 分派）</option><option value="sequential" ${draft.pattern === "sequential" ? "selected" : ""}>sequential · 顺序执行</option></select><span class="select-chevron">${icon("chevron-down")}</span></span></label>
+              </div>
+              <label class="field"><span class="field-label">方案说明</span><textarea class="text-area ag-textarea-sm" maxlength="300" rows="2" data-team-field="description" placeholder="这个团队适合什么场景、由谁负责什么">${esc(draft.description || "")}</textarea></label>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><div class="panel-kicker">AGENTS / 成员</div><h2 class="panel-title panel-title-sm">主 Agent 与子 Agent（${agents.length}）</h2><p class="panel-sub">每个团队有且仅有 1 个主 Agent；子 Agent 通过「汇报对象」组成层级。</p></div><button class="btn btn-secondary btn-sm" type="button" data-agents-action="add-agent">${icon("plus")}添加 Agent</button></div>
+            <div class="panel-body"><ol class="ag-edit-list">${agentsEditorAgents(draft)}</ol></div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div><div class="panel-kicker">TASKS / 任务与依赖</div><h2 class="panel-title panel-title-sm">任务编排（${tasks.length}）</h2><p class="panel-sub">每个任务绑定一个真实动作和负责 Agent；依赖全部完成后才会执行。人工关口只能设为「人工」。</p></div><button class="btn btn-secondary btn-sm" type="button" data-agents-action="add-task">${icon("plus")}添加任务</button></div>
+            <div class="panel-body"><ol class="ag-edit-list">${agentsEditorTasks(draft)}</ol></div>
+          </section>
+          <div class="ag-editor-foot panel">
+            <div id="agents-draft-error" class="form-alert" ${AGENTS_STATE.draftError ? "" : "hidden"}>${AGENTS_STATE.draftError ? `${icon("alert-circle")}<span>${esc(AGENTS_STATE.draftError)}</span>` : ""}</div>
+            <div class="ag-editor-actions">
+              <a class="btn btn-secondary" href="#/agents/teams">取消</a>
+              <button class="btn btn-primary" type="button" data-agents-action="save-team" ${AGENTS_STATE.draftBusy ? "disabled" : ""}>${AGENTS_STATE.draftBusy ? '<span class="spinner"></span>保存中…' : `${icon("check")}保存方案`}</button>
+            </div>
+            <p class="ag-muted ag-editor-tip">${icon("shield")}保存只写入本地工作区。执行编排时才会调用已配置的模型、配音或渲染能力，可能产生费用；人工审核与发布始终需要你亲自操作。</p>
+          </div>
+        </div>
+      </form>
+    </div>`;
+  }
+
+  function agentsTeamsPage() {
+    const route = STATE.route;
+    const head = agentsPageHead("teams");
+    if (AGENTS_STATE.error && !AGENTS_STATE.teamsView) {
+      return `<div class="agents-page" id="agents-page">${head}<section class="panel"><div class="state-card"><div class="state-card-icon">${icon("alert-triangle")}</div><h2 class="state-card-title">无法读取团队方案</h2><p class="state-card-text">${esc(AGENTS_STATE.error)}</p><div class="state-card-actions"><button class="btn btn-primary" type="button" data-agents-action="reload">${icon("refresh")}重试</button></div></div></section></div>`;
+    }
+    if (!AGENTS_STATE.teamsView) {
+      return `<div class="agents-page" id="agents-page">${head}<div class="state-card"><div class="loader-visual" style="margin-bottom:8px"><span class="loader-orbit"></span><span class="loader-orbit loader-orbit--two"></span><span class="loader-core">${icon("team")}</span></div><h2 class="state-card-title">正在读取团队方案</h2><p class="state-card-text">加载内置与自定义的 Agent Team 蓝图…</p></div></div>`;
+    }
+    if (route.id) {
+      if (route.id === "new") {
+        const draft = AGENTS_STATE.draft;
+        if (!draft) {
+          return `<div class="agents-page" id="agents-page">${head}<section class="panel"><div class="state-card"><h2 class="state-card-title">无法新建团队方案</h2><p class="state-card-text">没有找到可作为起点的内置团队方案。</p><div class="state-card-actions"><a class="btn btn-secondary" href="#/agents/teams">返回团队方案</a></div></div></section></div>`;
+        }
+        return agentsTeamEditorPage(draft, true);
+      }
+      const team = agentsTeamById(route.id);
+      if (!team) {
+        return `<div class="agents-page" id="agents-page">${head}<section class="panel"><div class="state-card"><h2 class="state-card-title">团队方案不存在</h2><p class="state-card-text">这个方案可能已被删除，或者链接已经过期。</p><div class="state-card-actions"><a class="btn btn-primary" href="#/agents/teams">${icon("arrow-left")}返回团队方案</a></div></div></section></div>`;
+      }
+      if (team.builtin) return agentsTeamReadOnlyPage(team);
+      if (!AGENTS_STATE.draft || AGENTS_STATE.draftKey !== team.id) {
+        AGENTS_STATE.draft = JSON.parse(JSON.stringify(team));
+        AGENTS_STATE.draftKey = team.id;
+        AGENTS_STATE.draftError = "";
+      }
+      return agentsTeamEditorPage(AGENTS_STATE.draft, false);
+    }
+    const teams = AGENTS_STATE.teamsView.teams || [];
+    return `<div class="agents-page" id="agents-page" data-agents-page="teams">
+      ${head}
+      <p class="ag-team-intro">团队方案采用声明式蓝图：主 Agent 负责编排，子 Agent 各有职责，任务按依赖关系组合，人工审核与发布固定为人工关口。可以复制内置方案后按需调整，再应用到项目。</p>
+      <div class="ag-team-grid">${teams.map(agentsTeamCard).join("")}</div>
+    </div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // Editor state sync and actions
+  // ------------------------------------------------------------------
+
+  function agentsCollectEditor(root = document) {
+    const form = root?.querySelector?.("[data-agents-editor]");
+    const draft = AGENTS_STATE.draft;
+    if (!form || !draft) return draft;
+    for (const el of form.querySelectorAll("[data-team-field]")) {
+      draft[el.dataset.teamField] = el.value;
+    }
+    const previousAgents = draft.agents || [];
+    draft.agents = [...form.querySelectorAll("[data-agent-index]")].map((row) => {
+      const index = Number(row.dataset.agentIndex);
+      const base = previousAgents[index] || {};
+      const next = { ...base };
+      for (const el of row.querySelectorAll("[data-agent-field]")) {
+        const field = el.dataset.agentField;
+        if (field === "role") continue;
+        if (field === "reports_to") {
+          next.reports_to = el.value || undefined;
+          continue;
+        }
+        next[field] = el.type === "checkbox" ? el.checked : el.value;
+      }
+      next.id = base.id;
+      next.role = base.role;
+      if (!next.reports_to) delete next.reports_to;
+      return next;
+    });
+    const previousTasks = draft.tasks || [];
+    draft.tasks = [...form.querySelectorAll("[data-task-index]")].map((row) => {
+      const index = Number(row.dataset.taskIndex);
+      const base = previousTasks[index] || {};
+      const next = { ...base, depends_on: [] };
+      for (const el of row.querySelectorAll("[data-task-field]")) {
+        const field = el.dataset.taskField;
+        if (field === "depends_on") {
+          if (el.checked) next.depends_on.push(el.dataset.dep);
+          continue;
+        }
+        if (field === "optional" || field === "enabled") {
+          next[field] = el.checked;
+          continue;
+        }
+        next[field] = el.value;
+      }
+      next.id = base.id;
+      return next;
+    });
+    return draft;
+  }
+
+  function agentsUniqueId(prefix, existing, start) {
+    const taken = new Set(existing || []);
+    let n = start;
+    let id = `${prefix}-${n}`;
+    while (taken.has(id)) {
+      n += 1;
+      id = `${prefix}-${n}`;
+    }
+    return id;
+  }
+
+  function agentsEditorChange(event) {
+    const target = event.target;
+    if (!target?.closest?.("[data-agents-editor]")) return;
+    agentsCollectEditor();
+    const draft = AGENTS_STATE.draft;
+    if (!draft) return;
+    if (target.matches("[data-agent-field=role]")) {
+      const index = Number(target.closest("[data-agent-index]")?.dataset.agentIndex);
+      const agent = draft.agents?.[index];
+      if (!agent) return;
+      if (target.value === "leader") {
+        draft.agents.forEach((item, i) => {
+          if (i === index) {
+            item.role = "leader";
+            delete item.reports_to;
+            item.enabled = true;
+          } else {
+            item.role = "specialist";
+            if (!item.reports_to || item.reports_to === item.id) item.reports_to = agent.id;
+          }
+        });
+      }
+      AGENTS_STATE.draftError = "";
+      render();
+      return;
+    }
+    if (target.matches("[data-task-field=action]")) {
+      const index = Number(target.closest("[data-task-index]")?.dataset.taskIndex);
+      const task = draft.tasks?.[index];
+      if (!task) return;
+      const info = agentsActionInfo(target.value);
+      if (info?.human_gate) task.mode = "human";
+      else if (!["auto", "confirm"].includes(task.mode)) task.mode = "auto";
+      AGENTS_STATE.draftError = "";
+      render();
+    }
+  }
+
+  async function agentsSaveDraft() {
+    if (AGENTS_STATE.draftBusy) return;
+    const draft = agentsCollectEditor();
+    if (!draft) return;
+    AGENTS_STATE.draftError = "";
+    AGENTS_STATE.draftBusy = true;
+    render();
+    try {
+      const response = await api("/api/teams", { method: "POST", body: draft });
+      const team = response.team;
+      AGENTS_STATE.draftBusy = false;
+      AGENTS_STATE.teamsView = {
+        ...(AGENTS_STATE.teamsView || { actions: [], default_team_id: "standard" }),
+        teams: response.teams || AGENTS_STATE.teamsView?.teams || [],
+      };
+      AGENTS_STATE.draft = JSON.parse(JSON.stringify(team));
+      AGENTS_STATE.draftKey = team.id;
+      AGENTS_STATE.draftError = "";
+      toast(`团队方案「${team.name}」已保存。`, "success", "已保存");
+      const target = `#/agents/teams/${encodeURIComponent(team.id)}`;
+      if (location.hash !== target) location.hash = target;
+      else render();
+    } catch (error) {
+      AGENTS_STATE.draftBusy = false;
+      AGENTS_STATE.draftError = error.message || String(error);
+      render();
+    }
+  }
+
+  function agentsCopyTeam(id) {
+    const team = agentsTeamById(id);
+    if (!team) return;
+    const copy = JSON.parse(JSON.stringify(team));
+    copy.id = "";
+    copy.builtin = false;
+    copy.name = `${team.name} · 副本`.slice(0, 40);
+    copy.description = `基于「${team.name}」复制，可继续调整。`.slice(0, 300);
+    AGENTS_STATE.draft = copy;
+    AGENTS_STATE.draftKey = "__new__";
+    AGENTS_STATE.draftError = "";
+    if (location.hash === "#/agents/teams/new") render();
+    else location.hash = "#/agents/teams/new";
+  }
+
+  async function agentsApplyTeam(teamId) {
+    let projectId = AGENTS_STATE.projectId;
+    if (!projectId && !AGENTS_STATE.overview) {
+      try {
+        await agentsLoadOverview();
+      } catch (_) {
+        /* handled below */
+      }
+    }
+    projectId = projectId || AGENTS_STATE.overview?.projects?.[0]?.id || "";
+    if (!projectId) {
+      toast("还没有视频项目可以应用团队方案，请先创建项目。", "warning");
+      return;
+    }
+    try {
+      const data = await api(`/api/projects/${encodeURIComponent(projectId)}/team/bind`, {
+        method: "POST",
+        body: { team_id: teamId },
+      });
+      AGENTS_STATE.projectId = projectId;
+      AGENTS_STATE.teamData = data;
+      AGENTS_STATE.teamProjectId = projectId;
+      AGENTS_STATE.teamSig = agentsSignature(data);
+      agentsPatchOverviewItem(projectId, data);
+      const team = agentsTeamById(teamId);
+      toast(`已把「${team?.name || teamId}」应用到当前项目。`, "success", "已绑定");
+      const target = `#/agents/projects/${encodeURIComponent(projectId)}`;
+      if (location.hash !== target) location.hash = target;
+      else render();
+    } catch (error) {
+      toast(error.message || String(error), "error", "应用失败");
+    }
+  }
+
+  function agentsAskDeleteTeam(id) {
+    const team = agentsTeamById(id);
+    if (!team || team.builtin) return;
+    confirmDialog({
+      eyebrow: "团队方案",
+      title: `删除「${team.name}」？`,
+      lead: "删除后，绑定该方案的项目会自动回到「标准创作组」。已经产生的运行记录会保留在各自项目里。",
+      note: "此操作只影响本地工作区里的自定义团队方案。",
+      confirmLabel: "删除方案",
+      danger: true,
+      onConfirm: async () => {
+        await api(`/api/teams/${encodeURIComponent(id)}`, { method: "DELETE" });
+        try {
+          await agentsLoadLibrary();
+        } catch (_) {
+          /* keep the local list below as fallback */
+        }
+        if (AGENTS_STATE.draftKey === id) {
+          AGENTS_STATE.draft = null;
+          AGENTS_STATE.draftKey = "";
+        }
+        toast(`已删除团队方案「${team.name}」。`, "success");
+        if (location.hash !== "#/agents/teams") location.hash = "#/agents/teams";
+        else render();
+      },
+    });
+  }
+
+  async function agentsBindTeam(teamId) {
+    const projectId = AGENTS_STATE.projectId;
+    if (!projectId) return;
+    try {
+      const data = await api(`/api/projects/${encodeURIComponent(projectId)}/team/bind`, {
+        method: "POST",
+        body: { team_id: teamId },
+      });
+      AGENTS_STATE.teamData = data;
+      AGENTS_STATE.teamProjectId = projectId;
+      AGENTS_STATE.teamSig = agentsSignature(data);
+      AGENTS_STATE.teamError = "";
+      agentsPatchOverviewItem(projectId, data);
+      const team = agentsTeamById(teamId);
+      toast(`已切换团队方案为「${team?.name || teamId}」。任务清单已刷新。`, "success", "已绑定");
+      render();
+    } catch (error) {
+      toast(error.message || String(error), "error", "切换失败");
+      render();
+    }
+  }
+
+  function agentsConfirmRun(mode) {
+    if (AGENTS_STATE.busy) return;
+    const data = AGENTS_STATE.teamData;
+    const team = data?.team;
+    const next = team?.next_task;
+    if (!data || !team) return;
+    if (team.activity?.running) {
+      toast("智能体正在运行，请等待当前任务完成。", "info");
+      return;
+    }
+    if (!next) {
+      toast("任务清单已全部完成，没有可执行的步骤。", "info");
+      return;
+    }
+    if (!["ready", "blocked"].includes(next.status) || next.mode === "human") {
+      toast("当前没有可以自动执行的步骤，请查看任务明细或到项目中处理。", "info");
+      return;
+    }
+    if (mode === "auto" && next.mode === "confirm") {
+      toast("下一步设置为执行前确认，请使用「确认并执行」。", "info");
+      return;
+    }
+    const tasks = team.tasks || [];
+    const startIndex = tasks.findIndex((task) => task.id === next.id);
+    const laterAuto = [];
+    for (const task of tasks.slice(startIndex + 1)) {
+      if (task.mode !== "auto" || task.human_gate) break;
+      if (["pending", "ready"].includes(task.status)) laterAuto.push(task.label);
+    }
+    const rows = [
+      ["项目", data.project.title || data.project.name || data.project.id],
+      ["团队方案", team.blueprint?.name || team.team_id],
+      [mode === "auto" ? "接下来执行" : "本次执行", `${next.label} · ${next.agent_name}（${next.action_label || next.action}）`],
+    ];
+    if (mode === "auto") {
+      rows.push(["随后自动执行", laterAuto.join(" → ") || "无，只执行当前这一步"]);
+      rows.push(["何时停下", "需要你确认的步骤、人工审核、发布、失败或出错"]);
+    }
+    if (next.cost === "paid") rows.push(["费用提示", "这一步可能调用已配置的模型或配音服务并产生费用。"]);
+    else if (next.cost === "local") rows.push(["费用提示", "这一步在本机完成，不调用在线模型或配音。"]);
+    const title = mode === "auto"
+      ? "让智能体自动运行到关口？"
+      : (next.mode === "confirm" ? `确认并执行「${next.label}」？` : `执行「${next.label}」？`);
+    const note = mode === "auto"
+      ? "自动运行只执行团队方案里的自动任务；遇到需要确认的步骤、人工审核、发布会停下并交还给你，不会自动通过审核或发布。失败也会立刻停下，不会自动重复调用可能计费的服务。"
+      : "只执行当前这一步；完成后会停下，等你决定下一步。Agent 不会替你通过审核或自动发布。失败不会自动重试。";
+    confirmDialog({
+      eyebrow: mode === "auto" ? "自动运行" : "单步执行",
+      title,
+      lead: `使用「${team.blueprint?.name || "当前团队"}」的任务清单，每一步都基于项目的真实产物推进。`,
+      rows,
+      note,
+      confirmLabel: mode === "auto" ? "开始自动运行" : (next.mode === "confirm" ? "确认并执行" : "执行这一步"),
+      onConfirm: () => agentsStartRun(mode),
+    });
+  }
+
+  async function agentsStartRun(mode) {
+    const projectId = AGENTS_STATE.projectId;
+    const data = AGENTS_STATE.teamData;
+    if (!projectId || !data || AGENTS_STATE.busy) return;
+    AGENTS_STATE.busy = true;
+    render();
+    try {
+      await api(`/api/projects/${encodeURIComponent(projectId)}/team/orchestrate`, {
+        method: "POST",
+        body: { mode, revision: data.revision },
+      });
+      toast(mode === "auto" ? "已开始自动运行；遇到人工关口或失败会停下。" : "已开始执行这一步。", "info", "智能体编排");
+    } finally {
+      AGENTS_STATE.busy = false;
+      if (STATE.route.view === "agents" && STATE.route.tab !== "teams" && AGENTS_STATE.projectId === projectId) {
+        await agentsLoadTeamFor(projectId, { silent: true });
+      } else {
+        render();
+      }
+    }
+  }
+
+  async function agentsCancelRun() {
+    const projectId = AGENTS_STATE.projectId;
+    if (!projectId) return;
+    try {
+      await api(`/api/projects/${encodeURIComponent(projectId)}/team/cancel`, { method: "POST", body: {} });
+      if (AGENTS_STATE.teamData?.team) {
+        const team = AGENTS_STATE.teamData.team;
+        AGENTS_STATE.teamData = {
+          ...AGENTS_STATE.teamData,
+          team: {
+            ...team,
+            activity: team.activity ? { ...team.activity, cancelling: true } : team.activity,
+          },
+        };
+        AGENTS_STATE.teamSig = agentsSignature(AGENTS_STATE.teamData);
+      }
+      toast("已请求停止排队；当前步骤完成后会停下并保留结果。", "info", "智能体编排");
+      render();
+      agentsSchedulePoll();
+    } catch (error) {
+      toast(error.message || String(error), "error");
+    }
+  }
+
+  function agentsAskCancel() {
+    confirmDialog({
+      eyebrow: "停止排队",
+      title: "让智能体在当前步骤后停下？",
+      lead: "已经完成的步骤和产物会保留；正在执行的那一步会先做完，不会中途打断渲染或配音。",
+      note: "停止后不会自动重试或继续后续任务，你可以稍后再点执行。",
+      confirmLabel: "停止排队",
+      onConfirm: () => agentsCancelRun(),
+    });
+  }
+
+  function renderAgents() {
+    if (STATE.route.view !== "agents") return "";
+    if (STATE.route.tab === "teams") return agentsTeamsPage();
+    return agentsBoardPage();
+  }
+
+  document.addEventListener("click", (event) => {
+    const el = event.target?.closest?.("[data-agents-action]");
+    if (!el) return;
+    const action = el.dataset.agentsAction;
+    const actions = ["reload", "step", "auto", "cancel", "copy-team", "apply-team", "delete-team", "add-agent", "remove-agent", "add-task", "remove-task", "move-task", "save-team"];
+    if (!actions.includes(action)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (action === "reload") return void agentsRefreshPage();
+    if (action === "step") return void agentsConfirmRun("step");
+    if (action === "auto") return void agentsConfirmRun("auto");
+    if (action === "cancel") return void agentsAskCancel();
+    if (action === "copy-team") return void agentsCopyTeam(el.dataset.id);
+    if (action === "apply-team") return void agentsApplyTeam(el.dataset.id);
+    if (action === "delete-team") return void agentsAskDeleteTeam(el.dataset.id);
+    if (action === "save-team") return void agentsSaveDraft();
+    // Structural editor actions sync the form first so edits aren't lost.
+    const draft = agentsCollectEditor();
+    if (!draft) return;
+    const index = Number(el.dataset.index);
+    const leader = (draft.agents || []).find((agent) => agent.role === "leader");
+    AGENTS_STATE.draftError = "";
+    if (action === "add-agent") {
+      if ((draft.agents || []).length >= 12) {
+        toast("团队成员最多 12 个 Agent。", "warning");
+        return;
+      }
+      const id = agentsUniqueId("agent", draft.agents.map((agent) => agent.id), draft.agents.length + 1);
+      draft.agents.push({ id, name: "新 Agent", duty: "", instructions: "", role: "specialist", reports_to: leader?.id || "", enabled: true });
+      render();
+    } else if (action === "remove-agent") {
+      const agent = draft.agents[index];
+      if (!agent || agent.role === "leader") return;
+      draft.agents.splice(index, 1);
+      draft.agents.forEach((item) => {
+        if (item.reports_to === agent.id) item.reports_to = leader?.id || "";
+      });
+      draft.tasks.forEach((task) => {
+        if (task.agent === agent.id) task.agent = leader?.id || "";
+      });
+      render();
+    } else if (action === "add-task") {
+      if ((draft.tasks || []).length >= 24) {
+        toast("任务最多 24 个。", "warning");
+        return;
+      }
+      const firstAction = (AGENTS_STATE.teamsView?.actions || []).find((item) => !item.human_gate);
+      const specialist = draft.agents.find((agent) => agent.role !== "leader" && agent.enabled !== false);
+      const id = agentsUniqueId("task", draft.tasks.map((task) => task.id), draft.tasks.length + 1);
+      draft.tasks.push({
+        id,
+        label: "新任务",
+        description: "",
+        agent: specialist?.id || leader?.id || draft.agents[0]?.id || "",
+        action: firstAction?.id || "generate_script",
+        mode: "auto",
+        depends_on: [],
+        optional: false,
+        enabled: true,
+      });
+      render();
+    } else if (action === "remove-task") {
+      const removed = draft.tasks[index];
+      if (!removed) return;
+      draft.tasks.splice(index, 1);
+      draft.tasks.forEach((task) => {
+        task.depends_on = (task.depends_on || []).filter((dep) => dep !== removed.id);
+      });
+      render();
+    } else if (action === "move-task") {
+      const dir = Number(el.dataset.dir);
+      const target = index + dir;
+      if (target < 0 || target >= draft.tasks.length) return;
+      const [item] = draft.tasks.splice(index, 1);
+      draft.tasks.splice(target, 0, item);
+      render();
+    }
+  }, true);
+
+  document.addEventListener("change", (event) => {
+    const bind = event.target?.closest?.("#agents-bind-team");
+    if (bind) {
+      void agentsBindTeam(bind.value);
+      return;
+    }
+    agentsEditorChange(event);
+  });
+
+  document.addEventListener("input", (event) => {
+    if (event.target?.closest?.("[data-agents-editor]")) agentsCollectEditor();
+  });
+
+  document.addEventListener("submit", (event) => {
+    if (event.target?.matches?.("[data-agents-editor]")) {
+      event.preventDefault();
+      void agentsSaveDraft();
+    }
+  });
+
 
   // Account editorial rules and project recovery. Kept in a separate module
   // so the regular project workspace remains focused on making and review.
@@ -7665,7 +9462,7 @@
     const updated = project.updated_at && typeof fmtDate === "function" ? fmtDate(project.updated_at) : "时间未返回";
     const topicLine = project.topic && project.topic !== project.title ? `<p class="cp-card-topic">${esc(project.topic)}</p>` : "";
     const workbench = project.workbench || (kind === "video" ? `#/projects/${encodeURIComponent(project.id)}` : kind === "image_text" ? `#/image-text/${encodeURIComponent(project.id)}` : "#/interest-cards");
-    const findText = [project.title, project.topic || "", project.id, project.status || "", project.current_stage_label || "", kind, ...accounts].join(" ");
+    const findText = [project.title, project.topic || "", project.id, project.status || "", project.current_stage_label || "", project.current_substep || "", kind, ...accounts].join(" ");
     // Video cards share the same "who acts next" model as the home inbox and
     // project page. Interest cards keep their strategy-provided status.
     const full = kind === "video" && typeof projectById === "function" ? projectById(project.id) : null;
@@ -7684,6 +9481,7 @@
       <h3 class="cp-title"><a href="${esc(workbench)}">${esc(project.title || project.id)}</a></h3>
       ${topicLine}
       ${contentPipelineBar(project, shortLabels)}
+      ${project.current_substep ? `<p class="cp-substep">${icon("arrow-right")}当前小步骤：${esc(project.current_substep)}</p>` : ""}
       <div class="cp-meta"><span>${icon("calendar")}${esc(updated)}</span><span>${icon(kind === "interest_card" ? "cards" : kind === "image_text" ? "assets" : "douyin")}${esc(accountText)}</span></div>
       <div class="cp-foot"><span class="cp-next${attention ? ` cp-next--${esc(attention.owner)}` : ""}">${esc(nextText)}</span><a class="btn ${attention && !live && attention.priority >= 70 ? "btn-primary" : "btn-secondary"} btn-sm" href="${esc(workbench)}">${esc(cta)}${icon("arrow-right")}</a></div>
     </article>`;
@@ -7767,11 +9565,12 @@
   }
 
   // ------------------------------------------------------------------
-  // Capability hub: image/video generation models and local MCP tools.
-  // Secrets never enter this UI or config.toml; only env-var names are saved.
+  // Settings → 生成与工具: manual image/video try-out, AI strategy mode and
+  // local stdio MCP tools. Model endpoints and keys live in 设置 → 模型渠道;
+  // this module only calls them. Secrets never enter the UI or config.toml.
   // ------------------------------------------------------------------
 
-  const CAP_MODEL_LABELS = { image: "生图模型", video: "视频模型" };
+  const CAP_MODEL_LABELS = { image: "生图", video: "生视频" };
   const CAP_PROTOCOLS = {
     image: {
       openai_images: { label: "OpenAI Images 兼容协议", placeholderBase: "https://api.openai.com/v1", placeholderModel: "例如 gpt-image-1", placeholderKey: "OPENAI_API_KEY" },
@@ -7786,22 +9585,6 @@
       qwen_video: { label: "千问 · 阿里云百炼万相 · 异步任务", placeholderBase: "https://dashscope.aliyuncs.com/api/v1", placeholderModel: "例如 wanx2.1-t2v-turbo", placeholderKey: "DASHSCOPE_API_KEY" },
     },
   };
-  const CAP_MODEL_PRESETS = {
-    image: [
-      { id: "openai", label: "OpenAI", patch: { protocol: "openai_images", base_url: "https://api.openai.com/v1", model: "gpt-image-1", api_key_env: "OPENAI_API_KEY", size: "1024x1024" } },
-      { id: "minimax", label: "MiniMax", patch: { protocol: "minimax_image", base_url: "https://api.minimaxi.com/v1", model: "image-01", api_key_env: "MINIMAX_API_KEY", size: "1024x1024" } },
-      { id: "volc", label: "字节 · 方舟", patch: { protocol: "volc_image", base_url: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seedream-4-0-260415", api_key_env: "ARK_API_KEY", size: "2048x2048" } },
-      { id: "qwen", label: "千问 · 万相", patch: { protocol: "qwen_image", base_url: "https://dashscope.aliyuncs.com/api/v1", model: "wan2.5-t2i-preview", api_key_env: "DASHSCOPE_API_KEY", size: "1024x1024" } },
-      { id: "custom", label: "自填", patch: { protocol: "openai_images", base_url: "", model: "", api_key_env: "IMAGE_API_KEY", size: "1024x1024" } },
-    ],
-    video: [
-      { id: "openai", label: "OpenAI", patch: { protocol: "openai_videos", base_url: "https://api.openai.com/v1", model: "sora-2", api_key_env: "OPENAI_API_KEY", seconds: 4, size: "720x1280" } },
-      { id: "minimax", label: "MiniMax", patch: { protocol: "minimax_video", base_url: "https://api.minimaxi.com/v1", model: "MiniMax-Hailuo-02", api_key_env: "MINIMAX_API_KEY", seconds: 6, size: "768x1280" } },
-      { id: "volc", label: "字节 · 方舟", patch: { protocol: "volc_video", base_url: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seedance-1-0-pro-250528", api_key_env: "ARK_API_KEY", seconds: 5, size: "720x1280" } },
-      { id: "qwen", label: "千问 · 万相", patch: { protocol: "qwen_video", base_url: "https://dashscope.aliyuncs.com/api/v1", model: "wanx2.1-t2v-turbo", api_key_env: "DASHSCOPE_API_KEY", seconds: 5, size: "720x1280" } },
-      { id: "custom", label: "自填", patch: { protocol: "openai_videos", base_url: "", model: "", api_key_env: "VIDEO_API_KEY", seconds: 4, size: "720x1280" } },
-    ],
-  };
   const CAP_MCP_PRESETS = [
     { id: "filesystem", label: "文件系统", name: "文件系统 MCP", description: "官方参考服务：在指定目录内浏览与编辑文件。请先把参数里的路径换成你允许访问的目录。", command: "npx", argsText: "-y\n@modelcontextprotocol/server-filesystem\nE:\\你的资料目录", timeout_secs: 45 },
     { id: "sequential-thinking", label: "顺序思考", name: "顺序思考 MCP", description: "官方参考服务：分步思考、修订与分支推理工具。", command: "npx", argsText: "-y\n@modelcontextprotocol/server-sequential-thinking", timeout_secs: 45 },
@@ -7810,84 +9593,38 @@
   ];
   const capState = {
     view: null, loading: false, error: "",
-    drafts: {}, modelErrors: {}, savingModel: "", testingModel: "", testResults: {},
     prompts: {}, generatingModel: "", generateErrors: {}, generateResults: {},
     strategyGoal: "", strategyMax: 3, strategyConsent: false, strategyRunning: false,
     strategyError: "", strategyResult: null,
     mcpEditor: null, savingMcp: false, mcpError: "", testingMcp: "", mcpResults: {}, deletingMcp: "",
   };
 
-  function capModelDraft(kind) {
-    const view = capState.view?.[kind] || {};
-    const base = {
-      enabled: Boolean(view.enabled), base_url: view.base_url || "", model: view.model || "",
-      api_key_env: view.api_key_env || "", timeout_secs: view.timeout_secs ?? (kind === "image" ? 180 : 600),
-      protocol: view.protocol || (kind === "image" ? "openai_images" : "openai_videos"),
-    };
-    base.size = view.size || (kind === "image" ? "1024x1024" : "720x1280");
-    if (kind === "video") base.seconds = view.seconds ?? 4;
-    return Object.assign(base, capState.drafts[kind] || {});
+  function capViewActive() {
+    return typeof settingsUI !== "undefined" && STATE.route.view === "settings" && settingsUI.tab === "generation";
   }
 
-  function captureCapModelDraft(form) {
-    const kind = form.dataset.capModel;
-    if (!kind || !(kind in CAP_MODEL_LABELS)) return;
-    const els = form.elements;
-    const draft = {
-      enabled: Boolean(els.enabled?.checked), base_url: els.base_url?.value ?? "", model: els.model?.value ?? "",
-      api_key_env: els.api_key_env?.value ?? "", timeout_secs: els.timeout_secs?.value ?? "",
-      protocol: els.protocol?.value ?? "",
-    };
-    draft.size = els.size?.value ?? "";
-    if (kind === "video") draft.seconds = els.seconds?.value ?? "";
-    capState.drafts[kind] = draft;
-  }
-
-  function readCapModelPayload(kind, form = $(`form[data-cap-model="${kind}"]`)) {
-    const draft = capState.drafts[kind] || {};
-    const view = capState.view?.[kind] || {};
-    const payload = {
-      enabled: Boolean(form?.elements?.enabled?.checked),
-      protocol: String(form?.elements?.protocol?.value ?? draft.protocol ?? view.protocol ?? (kind === "image" ? "openai_images" : "openai_videos")),
-      base_url: String(form?.elements?.base_url?.value ?? draft.base_url ?? view.base_url ?? "").trim(),
-      model: String(form?.elements?.model?.value ?? draft.model ?? view.model ?? "").trim(),
-      api_key_env: String(form?.elements?.api_key_env?.value ?? draft.api_key_env ?? view.api_key_env ?? "").trim(),
-      timeout_secs: Number(form?.elements?.timeout_secs?.value ?? draft.timeout_secs ?? view.timeout_secs ?? 0),
-    };
-    payload.size = String(form?.elements?.size?.value ?? draft.size ?? view.size ?? "").trim();
-    if (kind === "video") payload.seconds = Number(form?.elements?.seconds?.value ?? draft.seconds ?? view.seconds ?? 0);
-    return payload;
-  }
-
-  function capModelTestHtml(result) {
-    if (!result) return "";
-    const labels = {
-      connected: "连接成功", missing_key: "缺少密钥", unauthorized: "鉴权失败", timeout: "请求超时",
-      unreachable: "无法连接", http_error: "服务返回错误", invalid_response: "响应格式不符", error: "测试请求失败",
-      configured: "配置完整（未联网验证）", insufficient_balance: "账户余额不足", content_blocked: "内容未通过安全审核", rate_limited: "服务商限流",
-    };
-    const cls = result.ok ? "is-ok" : "is-fail";
-    const models = (result.models || []).length
-      ? `<div class="cap-model-list" aria-label="返回的模型">${result.models.map((m) => `<code>${esc(m)}</code>`).join("")}</div>` : "";
-    return `<div class="cap-result ${cls}" role="${result.ok ? "status" : "alert"}">
-      <span class="cap-result-icon">${icon(result.ok ? "check-circle" : "alert-triangle")}</span>
-      <div class="cap-result-copy"><strong>${esc(labels[result.status] || result.status || "测试完成")}${result.elapsed_ms ? ` · ${Number(result.elapsed_ms)} ms` : ""}</strong>
-      <p>${esc(result.detail || "")}</p>${models}</div></div>`;
+  function capOrder(kind) {
+    const view = settingsUI.channels;
+    if (!view) return [];
+    return (kind === "image" ? view.image_order : view.video_order) || [];
   }
 
   function capGenerateResultHtml(kind, result) {
     if (!result) return "";
     const labels = {
-      generated: "已生成", disabled: "模型未启用", missing_key: "缺少密钥", invalid_prompt: "提示词有问题",
-      invalid_config: "配置不完整", unauthorized: "鉴权失败", rate_limited: "服务商限流", timeout: "生成超时",
+      generated: "已生成", disabled: "没有可用渠道", missing_key: "缺少密钥", invalid_prompt: "提示词有问题",
+      invalid_config: "配置不完整", unauthorized: "鉴权失败", rate_limited: "服务商限流或额度不足", timeout: "生成超时",
       generation_failed: "生成失败", http_error: "服务返回错误", invalid_response: "响应格式不符",
       save_failed: "素材登记失败", error: "生成请求失败",
     };
+    const channelLine = result.channel_name
+      ? `<p class="cap-generated-remote">渠道：<code>${esc(result.channel_name)}</code>${result.fallback_used ? " · 已自动降级" : ""}</p>`
+      : "";
     if (!result.ok) {
       return `<div class="cap-generate-result" role="status"><div class="cap-result is-fail" role="alert">
         <span class="cap-result-icon">${icon("alert-triangle")}</span><div class="cap-result-copy">
         <strong>${esc(labels[result.status] || result.status || "生成未完成")}${result.elapsed_ms ? ` · ${Number(result.elapsed_ms)} ms` : ""}</strong>
-        <p>${esc(result.detail || "")}</p>${result.remote_id ? `<p class="cap-generated-remote">服务商任务 id：<code>${esc(result.remote_id)}</code></p>` : ""}</div></div></div>`;
+        <p>${esc(result.detail || "")}</p>${channelLine}${result.remote_id ? `<p class="cap-generated-remote">服务商任务 id：<code>${esc(result.remote_id)}</code></p>` : ""}</div></div></div>`;
     }
     const asset = result.asset || {};
     const src = mediaUrl(`/api/assets/${encodeURIComponent(asset.id || "")}/media`);
@@ -7900,7 +9637,7 @@
     if (asset.bytes) specs.push(fmtBytes(asset.bytes));
     return `<div class="cap-generate-result" role="status">
       <div class="cap-result is-ok"><span class="cap-result-icon">${icon("check-circle")}</span><div class="cap-result-copy">
-        <strong>已生成并登记到素材库 · ${Number(result.elapsed_ms || 0)} ms</strong><p>${esc(result.detail || "")}</p></div></div>
+        <strong>已生成并登记到素材库 · ${Number(result.elapsed_ms || 0)} ms</strong><p>${esc(result.detail || "")}</p>${channelLine}</div></div>
       ${preview}
       <div class="cap-generated-foot"><span>${esc(asset.name || "AI 生成素材")}${specs.length ? ` · ${esc(specs.join(" · "))}` : ""}</span><a class="text-link" href="#/assets">到素材库查看</a></div>
       ${asset.license ? `<p class="cap-generated-meta">${icon("info")}<span>${esc(asset.license)}</span></p>` : ""}
@@ -7908,90 +9645,29 @@
     </div>`;
   }
 
-  function renderCapModelCard(kind) {
-    const view = capState.view?.[kind] || {};
-    const d = capModelDraft(kind);
+  function renderCapGenerateCard(kind) {
     const isImage = kind === "image";
     const label = CAP_MODEL_LABELS[kind];
-    const saving = capState.savingModel === kind;
-    const testing = capState.testingModel === kind;
     const generating = capState.generatingModel === kind;
-    const busy = saving || testing || generating;
-    const protocol = d.protocol || (isImage ? "openai_images" : "openai_videos");
-    const protocolInfo = (CAP_PROTOCOLS[kind] && CAP_PROTOCOLS[kind][protocol]) || Object.values(CAP_PROTOCOLS[kind])[0];
-    const protocolOptions = Object.entries(CAP_PROTOCOLS[kind]).map(([id, info]) => `<option value="${esc(id)}"${protocol === id ? " selected" : ""}>${esc(info.label)}</option>`).join("");
-    const readiness = !d.enabled ? "warning" : (view.ready ? "ready" : "error");
-    const badge = !d.enabled ? "未启用" : (view.ready ? "配置就绪" : "待补齐");
-    const presets = CAP_MODEL_PRESETS[kind].map((p) => `<button type="button" class="cap-preset" data-cap-action="model-preset" data-kind="${kind}" data-preset="${esc(p.id)}">${esc(p.label)}</button>`).join("");
+    const busy = Boolean(capState.generatingModel);
     const prompt = capState.prompts[kind] || "";
-    const generateBusyText = generating ? (isImage ? "正在生成图片并登记素材…" : "已提交视频任务，正在等待并轮询服务商…") : "";
-    const generateHint = !d.enabled
-      ? "生成前请先勾选启用并保存上面的模型。"
-      : `只在点击后调用一次${isImage ? "生图" : "视频生成"}接口；使用上面的最新配置，可能产生服务商费用。`;
-    const hint = view.key_present
-      ? `${icon("key")}<span>已检测到密钥 <code>${esc(view.api_key_env || d.api_key_env)}</code>（环境变量或 Windows 凭据库）。密钥值不会显示、不会写进配置。</span>`
-      : `${icon("info")}<span>可在下方粘贴密钥保存到 Windows 凭据库（立即生效），或设置环境变量 <code>${esc(d.api_key_env || "OPENAI_API_KEY")}</code> 后重试。配置文件只保存变量名。</span>`;
-    return `<form class="panel cap-card" data-cap-model="${kind}" autocomplete="off">
-      <div class="panel-head cap-card-head">
-        <div><span class="panel-kicker">${isImage ? "IMAGE GENERATION" : "VIDEO GENERATION"}</span>
-          <h2 class="panel-title">${label}</h2><p class="cap-protocol">${esc(protocolInfo.label)}</p></div>
-        <span class="status-badge status-${readiness}">${badge}</span>
+    const order = capOrder(kind);
+    const chip = order.length
+      ? `<span class="cap-status-chip is-ready"><i></i>${esc(order.join(" → "))}</span>`
+      : `<span class="cap-status-chip is-off"><i></i>还没有可用的${label}渠道</span>`;
+    return `<section class="panel cap-card cap-generate" aria-labelledby="cap-generate-${kind}">
+      <div class="cap-generate-head"><div><span class="panel-kicker">${isImage ? "IMAGE" : "VIDEO"} · TRY IT</span>
+        <h3 id="cap-generate-${kind}">生成${isImage ? "一张图片" : "一段视频"}</h3></div>${chip}</div>
+      <p class="cap-generate-note">只在点击后调用一次，使用已启用的${label}渠道${order.length > 1 ? "，失败时按顺序自动降级" : ""}；结果登记到素材库并标注「AI生成」。${isImage ? "" : "视频为异步任务，提交后只轮询该任务，不会重复提交。"}</p>
+      <label class="field"><span class="field-label">提示词</span>
+        <textarea class="text-area cap-prompt" data-cap-prompt="${kind}" rows="3" maxlength="2000" placeholder="${isImage ? "例如：一只戴草帽的豆芽在清晨市场挑蔬菜，暖色手绘、留出右侧空白…" : "例如：镜头缓慢推近一枚发芽的豆子，清晨窗边自然光，3 秒竖屏…"}"${busy ? " disabled" : ""}>${esc(prompt)}</textarea></label>
+      ${capState.generateErrors[kind] ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.generateErrors[kind])}</span></div>` : ""}
+      ${generating ? `<div class="cap-result cap-result--pending" role="status"><span class="spinner"></span><div class="cap-result-copy"><strong>${isImage ? "正在生成图片并登记素材…" : "已提交视频任务，正在等待并轮询服务商…"}</strong><p>${isImage ? "生图通常需要几秒到几十秒。" : "视频任务可能需要数分钟，请勿重复点击。"}</p></div></div>` : ""}
+      ${!generating ? capGenerateResultHtml(kind, capState.generateResults[kind]) : ""}
+      <div class="cap-actions"><span class="cap-status-line" role="status">${generating ? "正在生成，请稍候…" : ""}</span>
+        <button type="button" class="btn btn-dark btn-sm" data-cap-action="model-generate" data-kind="${kind}"${busy ? " disabled" : ""}>${generating ? "正在生成…" : (isImage ? "生成一张并登记素材" : "生成一段视频并登记素材")}</button>
       </div>
-      <div class="panel-body cap-fields">
-        <p class="cap-desc">${isImage
-          ? "选择供应商格式并填好服务地址、模型 ID 与密钥环境变量。不同格式由小芽自动转换成对应的生图请求；填好保存后还可在下方用提示词手动生成一张并登记到素材库。"
-          : "选择供应商格式并填好服务地址、模型 ID 与密钥环境变量；不同格式由小芽转换成对应的异步视频任务。提交一次、只轮询该任务，完成后下载并登记素材，不会重复提交。"}</p>
-        <div class="cap-preset-row"><span>供应商示例</span>${presets}</div>
-        <div class="cap-field-grid cap-field-grid--single">
-          <label class="field"><span class="field-label">供应商格式 / 策略 <span class="field-opt">选好示例后仍可改地址与模型；也可用于兼容网关</span></span>
-            <div class="select-wrap"><select class="select-input" name="protocol"${busy ? " disabled" : ""}>${protocolOptions}</select>${icon("chevron-down", "select-chevron")}</div></label>
-        </div>
-        <div class="cap-field-grid">
-          <label class="field"><span class="field-label">服务地址（Base URL）</span><input class="text-input" name="base_url" value="${esc(d.base_url || "")}" placeholder="${esc(protocolInfo.placeholderBase)}" maxlength="500" autocomplete="off" spellcheck="false"${busy ? " disabled" : ""} required></label>
-          <label class="field"><span class="field-label">模型 ID</span><input class="text-input" name="model" value="${esc(d.model || "")}" placeholder="${esc(protocolInfo.placeholderModel)}" maxlength="200" autocomplete="off" spellcheck="false"${busy ? " disabled" : ""}${d.enabled ? " required" : ""}></label>
-        </div>
-        <div class="cap-field-grid">
-          <label class="field"><span class="field-label">API 密钥环境变量</span><input class="text-input" name="api_key_env" value="${esc(d.api_key_env || "")}" placeholder="${esc(protocolInfo.placeholderKey)}" maxlength="128" autocomplete="off" spellcheck="false"${busy ? " disabled" : ""} required></label>
-          ${isImage
-            ? `<label class="field"><span class="field-label">默认图片尺寸</span><input class="text-input" name="size" value="${esc(d.size || "")}" placeholder="1024x1024" maxlength="12" autocomplete="off" spellcheck="false"${busy ? " disabled" : ""} required></label>`
-            : `<label class="field"><span class="field-label">视频时长（秒）</span><input class="text-input" name="seconds" type="number" min="1" max="60" step="1" value="${esc(d.seconds ?? 4)}"${busy ? " disabled" : ""} required></label>`}
-        </div>
-        <div class="cap-field-grid">
-          ${isImage
-            ? `<label class="field"><span class="field-label">请求超时（秒）</span><input class="text-input" name="timeout_secs" type="number" min="1" max="3600" step="1" value="${esc(d.timeout_secs ?? 180)}"${busy ? " disabled" : ""} required></label>`
-            : `<label class="field"><span class="field-label">视频尺寸</span><input class="text-input" name="size" value="${esc(d.size || "")}" placeholder="720x1280" maxlength="12" autocomplete="off" spellcheck="false"${busy ? " disabled" : ""} required></label>`}
-          ${isImage
-            ? `<label class="settings-switch cap-switch"><input type="checkbox" name="enabled"${d.enabled ? " checked" : ""}${busy ? " disabled" : ""}><span><strong>启用这个${label}</strong><small>启用只代表允许调用；保存草稿与测试仍可单独进行。</small></span></label>`
-            : `<label class="field"><span class="field-label">请求超时（秒）</span><input class="text-input" name="timeout_secs" type="number" min="1" max="3600" step="1" value="${esc(d.timeout_secs ?? 600)}"${busy ? " disabled" : ""} required></label>`}
-        </div>
-        ${isImage ? "" : `<label class="settings-switch cap-switch"><input type="checkbox" name="enabled"${d.enabled ? " checked" : ""}${busy ? " disabled" : ""}><span><strong>启用这个${label}</strong><small>启用只代表允许调用；保存草稿与测试仍可单独进行。</small></span></label>`}
-        <p class="cap-env-hint">${hint}</p>
-        <div class="cap-secret-row">
-          <label class="field"><span class="field-label">密钥值 <span class="field-opt">可选 · 存入 Windows 凭据库，不写进工作区</span></span>
-            <input class="text-input" type="password" name="secret_value" data-cap-secret="${kind}" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key 后点右侧「保存密钥」；同名环境变量优先"${busy ? " disabled" : ""}></label>
-          <button type="button" class="btn btn-secondary btn-sm" data-cap-action="secret-save" data-kind="${kind}"${busy ? " disabled" : ""}>保存密钥</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-cap-action="secret-clear" data-kind="${kind}"${busy ? " disabled" : ""}>清除已存密钥</button>
-        </div>
-        ${capState.modelErrors[kind] ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.modelErrors[kind])}</span></div>` : ""}
-        ${capModelTestHtml(capState.testResults[kind])}
-        <div class="cap-actions"><span class="cap-status-line" role="status">${saving ? "正在保存…" : testing ? "正在连接服务…" : ""}</span>
-          <button type="button" class="btn btn-secondary btn-sm" data-cap-action="model-test" data-kind="${kind}"${busy ? " disabled" : ""}>${testing ? "正在测试…" : "保存并测试连接"}</button>
-          <button type="submit" class="btn btn-primary btn-sm"${busy ? " disabled" : ""}>${saving ? "保存中…" : "保存"}</button>
-        </div>
-        <div class="cap-generate">
-          <div class="cap-generate-head"><div><span class="panel-kicker">TRY IT · 手动试跑</span><h3>用这个${label}生成一次</h3></div></div>
-          <p class="cap-generate-note">${esc(generateHint)}</p>
-          <label class="field"><span class="field-label">${isImage ? "画面提示词" : "视频内容提示词"} <span class="field-opt">${isImage ? "生成一张并登记到素材库" : "异步生成一段并登记到素材库"}</span></span>
-            <textarea class="text-area cap-prompt" data-cap-prompt="${kind}" rows="3" maxlength="2000" placeholder="${isImage ? "例如：一只戴草帽的豆芽在清晨市场挑蔬菜，暖色手绘、留出右侧空白…" : "例如：镜头缓慢推近一枚发芽的豆子，清晨窗边自然光，3 秒竖屏…"}"${busy ? " disabled" : ""}>${esc(prompt)}</textarea></label>
-          ${capState.generateErrors[kind] ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.generateErrors[kind])}</span></div>` : ""}
-          ${generating ? `<div class="cap-result cap-result--pending" role="status"><span class="spinner"></span><div class="cap-result-copy"><strong>${esc(generateBusyText)}</strong><p>${isImage ? "生图可能需要几秒到几十秒；完成后自动校验图片并登记素材。" : "视频任务可能需要数分钟；请勿重复点击，页面只提交一次任务并等待其完成。"}</p></div></div>` : ""}
-          ${!generating ? capGenerateResultHtml(kind, capState.generateResults[kind]) : ""}
-          <div class="cap-actions"><span class="cap-status-line" role="status">${generating ? "正在生成，请稍候…" : ""}</span>
-            <button type="button" class="btn btn-dark btn-sm" data-cap-action="model-generate" data-kind="${kind}"${busy ? " disabled" : ""}>${generating ? (isImage ? "正在生成…" : "正在生成视频…") : (isImage ? "生成一张并登记素材" : "生成一段视频并登记素材")}</button>
-          </div>
-        </div>
-      </div>
-    </form>`;
+    </section>`;
   }
 
   function renderCapMcpEditor() {
@@ -8000,9 +9676,9 @@
     const saving = capState.savingMcp;
     const presets = CAP_MCP_PRESETS.map((p) => `<button type="button" class="cap-preset" data-cap-action="mcp-preset" data-preset="${esc(p.id)}">${esc(p.label)}</button>`).join("");
     return `<form class="cap-mcp-editor" id="cap-mcp-form" autocomplete="off">
-      <div class="cap-editor-head"><div><span class="panel-kicker">MCP · STDIO</span><h3>${editing ? "编辑工具 / SKILL" : "添加工具 / SKILL"}</h3></div>
+      <div class="cap-editor-head"><div><span class="panel-kicker">MCP · STDIO</span><h3>${editing ? "编辑工具" : "添加工具"}</h3></div>
         <button type="button" class="icon-btn" data-cap-action="mcp-cancel" aria-label="关闭工具编辑器">${icon("close")}</button></div>
-      <div class="cap-preset-row"><span>开源示例</span>${presets}</div>
+      <div class="cap-preset-row"><span>示例</span>${presets}</div>
       <div class="cap-field-grid">
         <label class="field"><span class="field-label">显示名称</span><input class="text-input" id="cap-mcp-name" name="name" value="${esc(e.name || "")}" placeholder="例如 文件系统 MCP" maxlength="80" required></label>
         <label class="field"><span class="field-label">说明 <span class="field-opt">可选</span></span><input class="text-input" name="description" value="${esc(e.description || "")}" placeholder="它能为创作提供什么" maxlength="400"></label>
@@ -8011,10 +9687,10 @@
         <label class="field"><span class="field-label">启动命令</span><input class="text-input" name="command" value="${esc(e.command || "")}" placeholder="npx、node 或可执行文件完整路径" maxlength="512" autocomplete="off" spellcheck="false" required></label>
         <label class="field"><span class="field-label">发现超时（秒）</span><input class="text-input" name="timeout_secs" type="number" min="5" max="120" step="1" value="${esc(e.timeout_secs ?? 25)}" required></label>
       </div>
-      <label class="field"><span class="field-label">启动参数 <span class="field-opt">每行一个参数；不要把密钥写在这里</span></span>
+      <label class="field"><span class="field-label">启动参数 <span class="field-opt">每行一个；不要把密钥写在这里</span></span>
         <textarea class="text-area cap-args" name="args_text" rows="4" spellcheck="false" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;E:\你的资料目录">${esc(e.args_text || "")}</textarea></label>
       <label class="settings-switch cap-switch"><input type="checkbox" name="enabled"${e.enabled === false ? "" : " checked"}><span><strong>保存后在工具列表中启用</strong><small>停用不会删除配置；发现工具仍可由你手动点击。</small></span></label>
-      <p class="cap-env-hint">${icon("terminal")}<span>子进程继承当前环境变量；需要密钥请先在系统中设置。工作区配置只保存这条非敏感命令。</span></p>
+      <p class="cap-env-hint">${icon("terminal")}<span>子进程继承当前环境变量；需要密钥请先在系统中设置。配置只保存这条命令。</span></p>
       ${capState.mcpError ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.mcpError)}</span></div>` : ""}
       <div class="cap-actions"><span class="cap-status-line" role="status">${saving ? "正在保存…" : ""}</span>
         <button type="button" class="btn btn-ghost btn-sm" data-cap-action="mcp-cancel"${saving ? " disabled" : ""}>取消</button>
@@ -8051,7 +9727,7 @@
         <div class="cap-mcp-copy"><div class="cap-mcp-title"><h3>${esc(tool.name)}</h3><span class="status-badge status-${tool.enabled ? "ready" : "warning"}">${tool.enabled ? "已启用" : "已停用"}</span></div>
           ${tool.description ? `<p class="cap-mcp-desc">${esc(tool.description)}</p>` : ""}
           <code class="cap-command" title="${esc(command)}">${esc(command)}</code>
-          <p class="cap-mcp-meta">stdio · 发现超时 ${Number(tool.timeout_secs || 0)} 秒 · 只发现，不自动执行工具</p></div>
+          <p class="cap-mcp-meta">stdio · 超时 ${Number(tool.timeout_secs || 0)} 秒 · 只发现，不自动执行</p></div>
         <div class="cap-mcp-actions">
           <button type="button" class="btn btn-dark btn-sm" data-cap-action="mcp-test" data-id="${esc(tool.id)}"${testing || busier ? " disabled" : ""}>${testing ? "正在发现…" : "发现工具"}</button>
           <button type="button" class="btn btn-secondary btn-sm" data-cap-action="mcp-edit" data-id="${esc(tool.id)}"${busier ? " disabled" : ""}>编辑</button>
@@ -8059,7 +9735,7 @@
           <button type="button" class="btn btn-ghost btn-sm" data-cap-action="mcp-delete" data-id="${esc(tool.id)}"${busier ? " disabled" : ""}>${capState.deletingMcp === tool.id ? "移除中…" : "移除"}</button>
         </div>
       </div>
-      ${testing ? `<div class="cap-result cap-result--pending" role="status"><span class="spinner"></span><div class="cap-result-copy"><strong>正在启动并发现工具…</strong><p>首次运行 npx 可能需要下载依赖，请稍候。只做 initialize / tools/list / prompts/list。</p></div></div>` : ""}
+      ${testing ? `<div class="cap-result cap-result--pending" role="status"><span class="spinner"></span><div class="cap-result-copy"><strong>正在启动并发现工具…</strong><p>首次运行 npx 可能需要下载依赖。只做 initialize / tools/list / prompts/list。</p></div></div>` : ""}
       ${!testing ? renderCapMcpResult(result) : ""}
     </article>`;
   }
@@ -8074,7 +9750,7 @@
     const isTool = step.kind === "tool";
     const asset = step.asset;
     const tone = isTool ? (step.ok ? "is-ok" : "is-fail") : step.kind === "assistant" ? "is-note" : "is-fail";
-    const title = isTool ? (step.tool === "generate_video" ? "调用生视频工具 generate_video" : "调用生图工具 generate_image") : step.kind === "assistant" ? "AI 规划说明" : "错误";
+    const title = isTool ? (step.tool === "generate_video" ? "调用生视频工具" : "调用生图工具") : step.kind === "assistant" ? "AI 规划说明" : "错误";
     const specs = [];
     if (asset?.width && asset?.height) specs.push(`${asset.width}×${asset.height}`);
     if (asset?.duration_ms != null) specs.push(`${(Number(asset.duration_ms) / 1000).toFixed(1)} 秒`);
@@ -8085,7 +9761,7 @@
       preview = asset.kind === "image"
         ? `<img class="cap-generated-media cap-strategy-media" src="${src}" alt="${esc(asset.name || "AI 生成图片")}" loading="lazy">`
         : `<video class="cap-generated-media cap-strategy-media" controls preload="metadata" playsinline src="${src}"></video>`;
-      preview += `<div class="cap-generated-foot"><span>${esc(asset.name || "AI 生成素材")}${specs.length ? ` · ${esc(specs.join(" · "))}` : ""}</span><a class="text-link" href="#/assets">到素材库查看</a></div>${asset.license ? `<p class="cap-generated-meta">${icon("info")}<span>${esc(asset.license)}</span></p>` : ""}`;
+      preview += `<div class="cap-generated-foot"><span>${esc(asset.name || "AI 生成素材")}${specs.length ? ` · ${esc(specs.join(" · "))}` : ""}</span><a class="text-link" href="#/assets">到素材库查看</a></div>`;
     }
     return `<div class="cap-strategy-step ${tone}">
       <div class="cap-strategy-step-head"><span class="cap-step-index">${index + 1}</span><strong>${esc(title)}</strong>${step.status ? `<span class="cap-step-status">${esc(CAP_STRATEGY_STATUS[step.status] || step.status)}</span>` : ""}${isTool && step.ok === false ? `<span class="cap-step-failed">未生成</span>` : ""}</div>
@@ -8117,60 +9793,54 @@
     const maxOptions = [1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${max === n ? " selected" : ""}>${n} 次</option>`).join("");
     return `<section class="cap-strategy" aria-labelledby="cap-strategy-title">
       <div class="cap-section-head"><div><span class="panel-kicker">AI STRATEGY · TOOL CALLING</span><h2 class="section-title" id="cap-strategy-title">AI 策略生成</h2>
-        <p class="cap-section-desc">让 AI 在操作中直接使用你已配置好的生图 / 生视频工具：AI 根据创作目标自己决定提示词、调用哪个工具、是否需要下一张；生成结果仍登记到素材库并标注「AI生成」。使用「设置」里的 AI 写作模型（需为 OpenAI 兼容 API 且支持工具调用）。</p></div></div>
+        <p class="cap-section-desc">让 AI 根据目标自行调用已启用的生图 / 生视频渠道，结果同上登记素材库。使用「脚本写作」里选定的模型（需支持工具调用）。</p></div></div>
       <div class="cap-strategy-card">
-        <label class="field"><span class="field-label">创作目标 <span class="field-opt">AI 会根据它决定要不要生成、生成什么；也请说明数量或风格</span></span>
-          <textarea class="text-area cap-prompt cap-strategy-goal" data-cap-strategy-goal rows="4" maxlength="4000" placeholder="例如：为一条关于雨后菜市场的 30 秒竖屏短片准备 2 张关键画面素材——一张封面氛围图、一张摊主收摊的叙事图；暖色、手绘感、右侧留白给标题。不要生成二维码，也不要指向真实人物身份。"${running ? " disabled" : ""}>${esc(capState.strategyGoal || "")}</textarea></label>
+        <label class="field"><span class="field-label">创作目标 <span class="field-opt">说明数量、风格与用途</span></span>
+          <textarea class="text-area cap-prompt cap-strategy-goal" data-cap-strategy-goal rows="3" maxlength="4000" placeholder="例如：为一条关于雨后菜市场的 30 秒竖屏短片准备 2 张关键画面素材——一张封面氛围图、一张摊主收摊的叙事图；暖色、手绘感、右侧留白给标题。"${running ? " disabled" : ""}>${esc(capState.strategyGoal || "")}</textarea></label>
         <div class="cap-strategy-options">
-          <label class="field cap-strategy-max"><span class="field-label">最多允许 AI 调用工具次数</span>
+          <label class="field cap-strategy-max"><span class="field-label">最多调用工具次数</span>
             <div class="select-wrap"><select class="select-input" data-cap-strategy-max${running ? " disabled" : ""}>${maxOptions}</select>${icon("chevron-down", "select-chevron")}</div></label>
-          <label class="settings-switch cap-switch cap-strategy-consent"><input type="checkbox" data-cap-strategy-consent${consent ? " checked" : ""}${running ? " disabled" : ""}><span><strong>我了解 AI 可能真实调用模型并产生费用</strong><small>每次工具调用都向已启用的服务商发起一次真实生成（最多按左侧次数）；失败或超时会返回给 AI，不会自动重试。</small></span></label>
+          <label class="settings-switch cap-switch cap-strategy-consent"><input type="checkbox" data-cap-strategy-consent${consent ? " checked" : ""}${running ? " disabled" : ""}><span><strong>我了解 AI 可能真实调用模型并产生费用</strong><small>每次工具调用都是一次真实生成（最多按左侧次数）；失败或超时返回给 AI，不会自动重试。</small></span></label>
         </div>
-        <p class="cap-strategy-tools-note">${icon("info")}<span>可用工具来自上方已启用且密钥环境变量存在的模型：生图 <code>${esc((CAP_PROTOCOLS.image[(capState.view?.image?.protocol || "openai_images")] || {}).label || "未配置")}</code> · 视频 <code>${esc((CAP_PROTOCOLS.video[(capState.view?.video?.protocol || "openai_videos")] || {}).label || "未配置")}</code>。AI 看不到密钥值；MCP 工具不会被自动调用。</span></p>
         ${capState.strategyError ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.strategyError)}</span></div>` : ""}
-        ${running ? `<div class="cap-result cap-result--pending" role="status"><span class="spinner"></span><div class="cap-result-copy"><strong>AI 正在规划并调用工具…</strong><p>它可能先生成图片或等待视频任务完成；每个工具调用都是真实请求，可能需要数分钟，请不要重复点击。</p></div></div>` : ""}
+        ${running ? `<div class="cap-result cap-result--pending" role="status"><span class="spinner"></span><div class="cap-result-copy"><strong>AI 正在规划并调用工具…</strong><p>每个工具调用都是真实请求，可能需要数分钟，请不要重复点击。</p></div></div>` : ""}
         ${!running ? renderCapStrategyResult(capState.strategyResult) : ""}
         <div class="cap-actions"><span class="cap-status-line" role="status">${running ? "AI 策略执行中…" : !consent ? "请先勾选了解费用确认" : `最多调用工具 ${max} 次`}</span>
           <button type="button" class="btn btn-dark btn-sm" data-cap-action="strategy-run"${running || !consent ? " disabled" : ""}>${running ? "AI 策略执行中…" : "让 AI 规划并生成素材"}</button></div>
       </div>
-      <p class="cap-footnote">AI 只会在需要素材时调用 <code>generate_image</code> / <code>generate_video</code>，工具结果带素材 id、规格与许可；不会自动插入项目或成片。内置提纲与本地 CLI AI 不支持工具调用；外部 AI 通过小芽 MCP 也能看到同名生成工具（<code>frameflow_generate_image</code> / <code>frameflow_generate_video</code>）。</p>
     </section>`;
   }
 
   function renderCapabilities() {
     if (!capState.view && !capState.loading && !capState.error) void loadCapabilities();
-    const header = `<div class="page-head"><div class="page-head-copy">
-      <span class="panel-kicker">CAPABILITIES · 接入中心</span>
-      <h1 class="page-title">能力接入</h1>
-      <p class="page-desc">把 MiniMax、字节方舟、千问、OpenAI 兼容的生图/视频模型与本地 MCP 工具接到同一个入口。配置一次后，可手动试跑，也可以让 AI 在策略操作中直接调用生图/生视频工具；MCP 工具只发现，不自动执行。</p></div>
-      <div class="page-actions"><button type="button" class="btn btn-secondary" data-cap-action="reload">${icon("refresh")}刷新状态</button></div></div>`;
-    const stage = `<div class="cap-stage-note">${icon("plug")}<div><strong>配置一次，手动试跑或交给 AI 策略调用；不会自动花费。</strong>
-      <p>生图/视频可选供应商格式：OpenAI 兼容协议仍用 <code>/models</code> 做鉴权检查；MiniMax、字节方舟、千问原生协议做本地配置检查（不联网）。只有你点「生成」或确认后让 AI 策略调用工具，才会真实请求服务商并可能计费：图片生成一次、视频只提交一次并轮询；结果自动登记到素材库并标注「AI生成」。MCP 工具仍只发现、不自动执行；生成素材不会自动插入项目或成片。</p></div></div>`;
+    if (!settingsUI.channels && typeof loadChannels === "function") void loadChannels(true);
+    const header = `<div class="panel-head"><div><span class="panel-kicker">GENERATION &amp; TOOLS</span><h2 class="panel-title">生成与工具</h2></div>
+      <button type="button" class="btn btn-secondary btn-sm" data-cap-action="reload">${icon("refresh")}刷新</button></div>`;
+    const intro = `<p class="settings-hint">${icon("aperture")}<span>模型渠道在「模型渠道」中管理。这里用于手动试跑、AI 策略调用和本地 MCP 工具；只有点击或确认后才会真实请求服务商并可能计费。</span></p>`;
     if (capState.error) {
-      return `${header}${stage}<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.error)}</span><button type="button" class="btn btn-secondary btn-sm" data-cap-action="reload">重新读取</button></div>`;
+      return `<section class="panel settings-panel" id="settings-generation" tabindex="-1">${header}<div class="panel-body">${intro}<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(capState.error)}</span><button type="button" class="btn btn-secondary btn-sm" data-cap-action="reload">重新读取</button></div></div></section>`;
     }
     if (!capState.view) {
-      return `${header}${stage}<div class="state-card" role="status"><span class="spinner spinner-lg"></span>正在读取已接入的能力…</div>`;
+      return `<section class="panel settings-panel" id="settings-generation" tabindex="-1">${header}<div class="panel-body">${intro}<div class="state-card" role="status"><span class="spinner spinner-lg"></span>正在读取工具配置…</div></div></section>`;
     }
     const view = capState.view;
     const tools = Array.isArray(view.mcp_tools) ? view.mcp_tools : [];
-    const enabledTools = tools.filter((tool) => tool.enabled).length;
-    const statusChip = (label, state) => `<span class="cap-status-chip is-${state}"><i></i>${esc(label)}</span>`;
-    const chips = `<div class="cap-status-row" aria-label="接入状态">
-      ${statusChip(`生图 · ${!view.image.enabled ? "未启用" : view.image.ready ? "配置就绪" : "待补齐"}`, !view.image.enabled ? "off" : view.image.ready ? "ready" : "warn")}
-      ${statusChip(`视频 · ${!view.video.enabled ? "未启用" : view.video.ready ? "配置就绪" : "待补齐"}`, !view.video.enabled ? "off" : view.video.ready ? "ready" : "warn")}
-      ${statusChip(`工具与 SKILL · ${tools.length ? `${enabledTools}/${tools.length} 已启用` : "还没有"}`, tools.length ? (enabledTools ? "ready" : "warn") : "off")}
-    </div>`;
     const mcp = `<section class="cap-mcp-section" aria-labelledby="cap-mcp-title">
-      <div class="cap-section-head"><div><span class="panel-kicker">TOOLS & SKILLS · MCP</span><h2 class="section-title" id="cap-mcp-title">工具与 SKILL</h2>
-        <p class="cap-section-desc">用标准 stdio MCP 接入本地工具或技能服务。先添加，再点「发现工具」核对它实际暴露的能力；启用只是一个开关，不会自动调用。</p></div>
-        <button type="button" class="btn btn-primary btn-sm" data-cap-action="mcp-add"${capState.mcpEditor ? " disabled" : ""}>${icon("plus")}添加工具 / SKILL</button></div>
+      <div class="cap-section-head"><div><span class="panel-kicker">TOOLS &amp; SKILLS · MCP</span><h2 class="section-title" id="cap-mcp-title">MCP 工具</h2>
+        <p class="cap-section-desc">接入本地 stdio MCP 工具或技能服务；只发现工具，不自动执行。</p></div>
+        <button type="button" class="btn btn-primary btn-sm" data-cap-action="mcp-add"${capState.mcpEditor ? " disabled" : ""}>${icon("plus")}添加工具</button></div>
       ${capState.mcpEditor ? renderCapMcpEditor() : ""}
-      <div class="cap-mcp-list">${tools.length ? tools.map(renderCapMcpCard).join("") : `<div class="cap-empty">${icon("terminal")}<div><strong>还没有登记工具</strong><p>点「添加工具 / SKILL」，可以快速填入开源的文件系统、顺序思考、知识记忆示例，或填写任意的本地 stdio MCP 命令。常见工具首次运行会由 npx 下载依赖，需要网络。</p></div></div>`}</div>
-      <p class="cap-footnote">发现工具会启动一次你填写的本机命令，只执行 MCP initialize、tools/list 与 prompts/list；不会调用任何工具，也不会把环境变量或密钥展示在页面上。最多登记 30 个工具。</p>
+      <div class="cap-mcp-list">${tools.length ? tools.map(renderCapMcpCard).join("") : `<div class="cap-empty">${icon("terminal")}<div><strong>还没有登记工具</strong><p>点「添加工具」可快速填入文件系统、顺序思考、知识记忆示例，或填写任意本地 stdio MCP 命令。</p></div></div>`}</div>
     </section>`;
-    return `${header}${stage}${chips}<div class="cap-grid">${renderCapModelCard("image")}${renderCapModelCard("video")}</div>${renderCapStrategy()}${mcp}
-      <p class="settings-path">${icon("folder")}<span>接入配置保存在本机工作区 · <code>${esc(view.config_path || "")}</code></span></p>`;
+    return `<section class="panel settings-panel cap-hub" id="settings-generation" tabindex="-1">${header}
+      <div class="panel-body cap-hub-body">
+        ${intro}
+        <div class="cap-grid">${renderCapGenerateCard("image")}${renderCapGenerateCard("video")}</div>
+        ${renderCapStrategy()}
+        ${mcp}
+        <p class="settings-path">${icon("folder")}<span>配置保存在本机工作区 · <code>${esc(view.config_path || "")}</code></span></p>
+      </div>
+    </section>`;
   }
 
   async function loadCapabilities() {
@@ -8179,90 +9849,35 @@
     capState.error = "";
     try {
       const view = await api("/api/capabilities");
-      if (!view?.image || !view?.video || !Array.isArray(view.mcp_tools)) throw new Error("未能读取完整的接入配置。");
+      if (!view || !Array.isArray(view.mcp_tools)) throw new Error("未能读取工具配置。");
       capState.view = view;
     } catch (error) {
       capState.error = error?.message || String(error);
     } finally {
       capState.loading = false;
-      if (STATE.route.view === "capabilities") render();
-    }
-  }
-
-  async function saveCapabilityModel(kind, thenTest, payload) {
-    if (capState.savingModel || capState.testingModel || capState.generatingModel) return;
-    const label = CAP_MODEL_LABELS[kind];
-    capState.savingModel = kind;
-    capState.modelErrors[kind] = "";
-    if (thenTest) capState.testResults[kind] = null;
-    if (STATE.route.view === "capabilities") render();
-    try {
-      const updated = await api(`/api/capabilities/${kind}`, { method: "PUT", body: payload });
-      capState.view = updated;
-      delete capState.drafts[kind];
-      if (thenTest) {
-        capState.savingModel = "";
-        capState.testingModel = kind;
-        if (STATE.route.view === "capabilities") render();
-        try {
-          const result = await api(`/api/capabilities/${kind}/test`, { method: "POST" });
-          capState.testResults[kind] = result;
-          toast(result.ok
-            ? (result.status === "configured" ? `${label}配置检查通过（未联网验证）；点击生成才会真实请求服务商。` : `${label}连接测试通过；只验证了 /models 与鉴权。`)
-            : `${label}连接测试未通过：${result.detail}`, result.ok ? "success" : "warning");
-        } catch (error) {
-          capState.testResults[kind] = { ok: false, status: "error", detail: error?.message || String(error), models: [], elapsed_ms: 0 };
-          toast(`测试请求失败：${error?.message || String(error)}`, "error");
-        } finally {
-          capState.testingModel = "";
-        }
-      } else {
-        toast(`${label}配置已保存（尚未联网验证）。`, "success");
-      }
-    } catch (error) {
-      capState.modelErrors[kind] = error?.message || String(error);
-    } finally {
-      capState.savingModel = "";
-      if (thenTest) capState.testingModel = "";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     }
   }
 
   async function generateCapabilityModel(kind) {
-    if (!(kind in CAP_MODEL_LABELS) || capState.savingModel || capState.testingModel || capState.generatingModel) return;
+    if (!(kind in CAP_MODEL_LABELS) || capState.generatingModel) return;
     const promptEl = $(`[data-cap-prompt="${kind}"]`);
     const prompt = String(promptEl?.value ?? capState.prompts[kind] ?? "").trim();
     capState.generateErrors[kind] = "";
     if (!prompt) {
       capState.generateErrors[kind] = "请先写一句画面或视频提示词，再点击生成。";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
       return;
     }
     if (prompt.length > 2000) {
       capState.generateErrors[kind] = "提示词请控制在 2000 个字符以内。";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
       return;
     }
-    const form = $(`form[data-cap-model="${kind}"]`);
-    if (form) captureCapModelDraft(form);
-    const payload = readCapModelPayload(kind, form);
-    capState.drafts[kind] = payload;
     capState.prompts[kind] = prompt;
     capState.generatingModel = kind;
     capState.generateResults[kind] = null;
-    if (STATE.route.view === "capabilities") render();
-    let saved = null;
-    try {
-      saved = await api(`/api/capabilities/${kind}`, { method: "PUT", body: payload });
-      capState.view = saved;
-      delete capState.drafts[kind];
-    } catch (error) {
-      capState.generateErrors[kind] = `保存模型配置失败：${error?.message || String(error)}`;
-      capState.generatingModel = "";
-      if (STATE.route.view === "capabilities") render();
-      return;
-    }
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     try {
       const result = await api(`/api/capabilities/${kind}/generate`, { method: "POST", body: { prompt } });
       capState.generateResults[kind] = result;
@@ -8275,7 +9890,7 @@
       toast(`生成请求失败：${message}`, "error");
     } finally {
       capState.generatingModel = "";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     }
   }
 
@@ -8287,22 +9902,22 @@
     capState.strategyError = "";
     if (!goal) {
       capState.strategyError = "请先写清楚这次要让 AI 完成的创作目标。";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
       return;
     }
     if (goal.length > 4000) {
       capState.strategyError = "创作目标请控制在 4000 个字符以内。";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
       return;
     }
     if (!capState.strategyConsent) {
       capState.strategyError = "请先勾选确认：了解 AI 可能真实调用模型并产生费用。";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
       return;
     }
     capState.strategyRunning = true;
     capState.strategyResult = null;
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     try {
       const result = await api("/api/capabilities/strategy/run", { method: "POST", body: { goal, max_tool_calls: Number(capState.strategyMax) || 3 } });
       capState.strategyResult = result;
@@ -8312,7 +9927,7 @@
       toast(`AI 策略请求失败：${capState.strategyError}`, "error");
     } finally {
       capState.strategyRunning = false;
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     }
   }
 
@@ -8322,7 +9937,7 @@
       id: tool.id, name: tool.name || "", description: tool.description || "", enabled: tool.enabled !== false,
       command: tool.command || "", args_text: (tool.args || []).join("\n"), timeout_secs: tool.timeout_secs ?? 25,
     } : { id: "", name: "", description: "", enabled: true, command: "", args_text: "", timeout_secs: 25 };
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     requestAnimationFrame(() => { const input = $("#cap-mcp-name"); if (input) { input.focus({ preventScroll: true }); input.scrollIntoView({ block: "center", behavior: "smooth" }); } });
   }
 
@@ -8352,17 +9967,17 @@
     if (capState.savingMcp) return;
     capState.savingMcp = true;
     capState.mcpError = "";
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     try {
       const updated = await api("/api/capabilities/mcp", { method: "PUT", body: payload });
       capState.view = updated;
       capState.mcpEditor = null;
-      toast(payload.id ? "工具配置已更新。可点击「发现工具」核对实际能力。" : "工具已添加。点击「发现工具」核对它实际暴露的能力。", "success");
+      toast("工具已保存。可点击「发现工具」核对它实际暴露的能力。", "success");
     } catch (error) {
       capState.mcpError = error?.message || String(error);
     } finally {
       capState.savingMcp = false;
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     }
   }
 
@@ -8370,7 +9985,7 @@
     if (capState.testingMcp || capState.savingMcp) return;
     capState.testingMcp = id;
     delete capState.mcpResults[id];
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     try {
       const result = await api(`/api/capabilities/mcp/${encodeURIComponent(id)}/test`, { method: "POST" });
       capState.mcpResults[id] = result;
@@ -8380,14 +9995,14 @@
       toast(`发现工具失败：${error?.message || String(error)}`, "error");
     } finally {
       capState.testingMcp = "";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     }
   }
 
   async function toggleCapabilityMcp(tool) {
     if (capState.savingMcp || capState.testingMcp) return;
     capState.savingMcp = true;
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     try {
       const updated = await api("/api/capabilities/mcp", { method: "PUT", body: { id: tool.id, enabled: !tool.enabled } });
       capState.view = updated;
@@ -8396,15 +10011,15 @@
       toast(`更新工具失败：${error?.message || String(error)}`, "error");
     } finally {
       capState.savingMcp = false;
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     }
   }
 
   async function deleteCapabilityMcp(tool) {
     if (capState.deletingMcp) return;
-    if (!window.confirm(`从接入中心移除「${tool.name}」？\n只会删除这条本地配置，不会卸载任何已安装的软件或删除它的数据。`)) return;
+    if (!window.confirm(`移除「${tool.name}」？\n只会删除这条本地配置，不会卸载任何已安装的软件或删除它的数据。`)) return;
     capState.deletingMcp = tool.id;
-    if (STATE.route.view === "capabilities") render();
+    if (capViewActive()) render();
     try {
       const updated = await api(`/api/capabilities/mcp/${encodeURIComponent(tool.id)}`, { method: "DELETE" });
       capState.view = updated;
@@ -8415,55 +10030,7 @@
       toast(`移除工具失败：${error?.message || String(error)}`, "error");
     } finally {
       capState.deletingMcp = "";
-      if (STATE.route.view === "capabilities") render();
-    }
-  }
-
-  // Secrets typed here are sent once to the OS credential vault; the response
-  // and the config only ever carry presence, never the value.
-  async function saveCapSecret(kind) {
-    const form = $(`form[data-cap-model="${kind}"]`);
-    if (!form) return;
-    const name = String(form.elements.api_key_env?.value || "").trim();
-    const input = form.querySelector("[data-cap-secret]");
-    const value = String(input?.value || "").trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) {
-      capState.modelErrors[kind] = "请先填写有效的密钥环境变量名（字母、数字、下划线，以字母或下划线开头）。";
-      render();
-      return;
-    }
-    if (!value) {
-      capState.modelErrors[kind] = "请先粘贴要保存的密钥值。";
-      render();
-      return;
-    }
-    captureCapModelDraft(form);
-    capState.modelErrors[kind] = "";
-    try {
-      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "PUT", body: { value } });
-      if (input) input.value = "";
-      capState.view = null;
-      capState.testResults[kind] = null;
-      await loadCapabilities();
-    } catch (error) {
-      capState.modelErrors[kind] = error.message || String(error);
-      render();
-    }
-  }
-
-  async function clearCapSecret(kind) {
-    const form = $(`form[data-cap-model="${kind}"]`);
-    if (!form) return;
-    const name = String(form.elements.api_key_env?.value || "").trim();
-    captureCapModelDraft(form);
-    try {
-      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "DELETE" });
-      capState.view = null;
-      capState.testResults[kind] = null;
-      await loadCapabilities();
-    } catch (error) {
-      capState.modelErrors[kind] = error.message || String(error);
-      render();
+      if (capViewActive()) render();
     }
   }
 
@@ -8476,12 +10043,6 @@
     const promptEl = event.target.closest?.("[data-cap-prompt]");
     if (promptEl) {
       if (!capState.generatingModel) capState.prompts[promptEl.dataset.capPrompt] = promptEl.value;
-      return;
-    }
-    const modelForm = event.target.closest?.("form[data-cap-model]");
-    if (modelForm) {
-      if (capState.savingModel || capState.testingModel || capState.generatingModel) return;
-      captureCapModelDraft(modelForm);
       return;
     }
     if (event.target.closest?.("#cap-mcp-form")) {
@@ -8502,31 +10063,12 @@
     const strategyConsent = event.target.closest?.("[data-cap-strategy-consent]");
     if (strategyConsent) {
       if (!capState.strategyRunning) capState.strategyConsent = Boolean(strategyConsent.checked);
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
       return;
     }
     const promptEl = event.target.closest?.("[data-cap-prompt]");
     if (promptEl) {
       if (!capState.generatingModel) capState.prompts[promptEl.dataset.capPrompt] = promptEl.value;
-      return;
-    }
-    const modelForm = event.target.closest?.("form[data-cap-model]");
-    if (modelForm) {
-      if (capState.savingModel || capState.testingModel || capState.generatingModel) return;
-      if (event.target.matches?.('select[name="protocol"]')) {
-        const kind = modelForm.dataset.capModel;
-        const chosen = (CAP_MODEL_PRESETS[kind] || []).find((item) => item.patch?.protocol === event.target.value);
-        if (chosen) {
-          const current = capModelDraft(kind);
-          capState.drafts[kind] = { ...current, ...chosen.patch };
-          capState.modelErrors[kind] = "";
-          capState.testResults[kind] = null;
-          capState.generateResults[kind] = null;
-          if (STATE.route.view === "capabilities") render();
-          return;
-        }
-      }
-      captureCapModelDraft(modelForm);
       return;
     }
     if (event.target.closest?.("#cap-mcp-form")) {
@@ -8536,17 +10078,6 @@
 
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (form?.matches?.("form[data-cap-model]")) {
-      event.preventDefault();
-      event.stopPropagation();
-      const kind = form.dataset.capModel;
-      if (!(kind in CAP_MODEL_LABELS) || capState.savingModel || capState.testingModel) return;
-      captureCapModelDraft(form);
-      const payload = readCapModelPayload(kind, form);
-      capState.drafts[kind] = payload;
-      void saveCapabilityModel(kind, false, payload);
-      return;
-    }
     if (form?.id === "cap-mcp-form") {
       event.preventDefault();
       event.stopPropagation();
@@ -8561,35 +10092,13 @@
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.("[data-cap-action]");
     if (!button) return;
-    const { capAction, kind, id, preset } = button.dataset;
+    const { capAction, id, preset } = button.dataset;
     if (capAction === "reload") {
       capState.view = null;
       capState.error = "";
       void loadCapabilities();
-    } else if (capAction === "model-preset") {
-      if (!(kind in CAP_MODEL_LABELS) || capState.savingModel || capState.testingModel || capState.generatingModel) return;
-      const chosen = CAP_MODEL_PRESETS[kind].find((item) => item.id === preset);
-      if (!chosen) return;
-      const current = capModelDraft(kind);
-      capState.drafts[kind] = { ...current, ...chosen.patch };
-      capState.modelErrors[kind] = "";
-      capState.testResults[kind] = null;
-      if (STATE.route.view === "capabilities") render();
-    } else if (capAction === "model-test") {
-      if (!(kind in CAP_MODEL_LABELS) || capState.savingModel || capState.testingModel || capState.generatingModel) return;
-      const form = $(`form[data-cap-model="${kind}"]`);
-      if (form) captureCapModelDraft(form);
-      const payload = readCapModelPayload(kind, form);
-      capState.drafts[kind] = payload;
-      void saveCapabilityModel(kind, true, payload);
-    } else if (capAction === "secret-save") {
-      if (!(kind in CAP_MODEL_LABELS)) return;
-      void saveCapSecret(kind);
-    } else if (capAction === "secret-clear") {
-      if (!(kind in CAP_MODEL_LABELS)) return;
-      void clearCapSecret(kind);
     } else if (capAction === "model-generate") {
-      void generateCapabilityModel(kind);
+      void generateCapabilityModel(button.dataset.kind);
     } else if (capAction === "strategy-run") {
       void runCapabilityStrategy();
     } else if (capAction === "mcp-add") {
@@ -8598,7 +10107,7 @@
       if (capState.savingMcp) return;
       capState.mcpEditor = null;
       capState.mcpError = "";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     } else if (capAction === "mcp-edit") {
       if (capState.savingMcp) return;
       const tool = (capState.view?.mcp_tools || []).find((item) => item.id === id);
@@ -8610,7 +10119,7 @@
       if (!chosen) return;
       capState.mcpEditor = { ...capState.mcpEditor, name: chosen.name, description: chosen.description, command: chosen.command, args_text: chosen.argsText, timeout_secs: chosen.timeout_secs };
       capState.mcpError = "";
-      if (STATE.route.view === "capabilities") render();
+      if (capViewActive()) render();
     } else if (capAction === "mcp-test") {
       if (id) void testCapabilityMcp(id);
     } else if (capAction === "mcp-toggle") {
@@ -8622,30 +10131,679 @@
     }
   });
 
-  window.addEventListener("hashchange", () => {
-    if (parseRoute().view !== "capabilities") return;
-    capState.view = null;
-    capState.error = "";
-    capState.mcpEditor = null;
-    capState.mcpError = "";
-    capState.drafts = {};
-    capState.modelErrors = {};
-    capState.testResults = {};
-    capState.prompts = {};
-    capState.generateErrors = {};
-    capState.generateResults = {};
-    capState.generatingModel = "";
-    capState.mcpResults = {};
-    capState.testingModel = "";
-    capState.testingMcp = "";
-    capState.strategyGoal = "";
-    capState.strategyMax = 3;
-    capState.strategyConsent = false;
-    capState.strategyRunning = false;
-    capState.strategyError = "";
-    capState.strategyResult = null;
-    void loadCapabilities();
+  // ------------------------------------------------------------------
+  // Settings → 模型渠道: ordered provider connections. One channel can expose
+  // LLM, image, video and speech capabilities at once. Channel order is call
+  // priority; calls fall back down the list on quota/rate-limit/auth/connect
+  // failures. Secrets are written only to the OS credential vault.
+  // ------------------------------------------------------------------
+
+  const CHANNEL_CAPS = [
+    { id: "llm", label: "大模型", icon: "pen" },
+    { id: "image", label: "生图", icon: "image" },
+    { id: "video", label: "生视频", icon: "video" },
+    { id: "speech", label: "语音合成", icon: "audio" },
+  ];
+
+  const CHANNEL_PRESETS = {
+    openai: {
+      label: "OpenAI", base_url: "https://api.openai.com/v1", api_key_env: "OPENAI_API_KEY",
+      llm: { enabled: true, model: "gpt-4.1-mini", context_tokens: 128000, max_output_tokens: 4096 },
+      image: { enabled: false, protocol: "openai_images", model: "gpt-image-1", size: "1024x1024" },
+      video: { enabled: false, protocol: "openai_videos", model: "sora-2", seconds: 4, size: "720x1280" },
+      speech: { enabled: false, protocol: "openai", model: "tts-1", voice: "alloy", rate: 0 },
+    },
+    volc: {
+      label: "火山方舟", base_url: "https://ark.cn-beijing.volces.com/api/v3", api_key_env: "ARK_API_KEY",
+      llm: { enabled: true, model: "doubao-seed-1-6-250615", context_tokens: 128000, max_output_tokens: 4096 },
+      image: { enabled: false, protocol: "volc_image", model: "doubao-seedream-4-0-260415", size: "2048x2048" },
+      video: { enabled: false, protocol: "volc_video", model: "doubao-seedance-1-0-pro-250528", seconds: 5, size: "720x1280" },
+      speech: { enabled: false, protocol: "volc", model: "seed-tts-3.0", voice: "zh_female_vv_uranus_bigtts", rate: 0, base_url: "", api_key_env: "VOLC_TTS_API_KEY" },
+    },
+    minimax: {
+      label: "MiniMax", base_url: "https://api.minimaxi.com/v1", api_key_env: "MINIMAX_API_KEY",
+      llm: { enabled: true, model: "MiniMax-Text-01", context_tokens: 200000, max_output_tokens: 4096 },
+      image: { enabled: false, protocol: "minimax_image", model: "image-01", size: "1024x1024" },
+      video: { enabled: false, protocol: "minimax_video", model: "MiniMax-Hailuo-02", seconds: 6, size: "768x1280" },
+      speech: { enabled: false, protocol: "openai", model: "speech-02-hd", voice: "alloy", rate: 0 },
+    },
+    qwen: {
+      label: "阿里百炼", base_url: "https://dashscope.aliyuncs.com/api/v1", api_key_env: "DASHSCOPE_API_KEY",
+      llm: { enabled: true, model: "qwen-plus", context_tokens: 128000, max_output_tokens: 4096 },
+      image: { enabled: false, protocol: "qwen_image", model: "wan2.5-t2i-preview", size: "1024x1024" },
+      video: { enabled: false, protocol: "qwen_video", model: "wanx2.1-t2v-turbo", seconds: 5, size: "720x1280" },
+      speech: { enabled: false, protocol: "openai", model: "qwen-tts", voice: "Cherry", rate: 0 },
+    },
+    custom: {
+      label: "自定义", base_url: "", api_key_env: "OPENAI_API_KEY",
+      llm: { enabled: true, model: "", context_tokens: null, max_output_tokens: null },
+      image: null, video: null, speech: null,
+    },
+  };
+
+  const channelsUI = {
+    view: null, loading: false, error: "", saving: false,
+    editor: null, // { index: number|null, draft: ChannelConfig }
+    testing: false, testResult: null, testError: "",
+    testResults: {}, // channel id -> ChannelTestView
+  };
+
+  function channelDefaults(cap) {
+    if (cap === "llm") return { enabled: false, model: "", context_tokens: null, max_output_tokens: null, temperature: 0.6, reasoning_effort: "", send_temperature: true, timeout_secs: null, base_url: "", api_key_env: "" };
+    if (cap === "image") return { enabled: false, protocol: "openai_images", model: "", size: "1024x1024", timeout_secs: null, base_url: "", api_key_env: "" };
+    if (cap === "video") return { enabled: false, protocol: "openai_videos", model: "", seconds: 4, size: "720x1280", timeout_secs: null, base_url: "", api_key_env: "" };
+    return { enabled: false, protocol: "openai", model: "", voice: "", rate: 0, timeout_secs: null, base_url: "", api_key_env: "" };
+  }
+
+  function ensureCapDrafts(draft) {
+    for (const cap of ["llm", "image", "video", "speech"]) {
+      draft[cap] = { ...channelDefaults(cap), ...(draft[cap] || {}) };
+      for (const key of ["base_url", "api_key_env", "reasoning_effort", "voice"]) {
+        if (draft[cap][key] == null) draft[cap][key] = key === "voice" || key === "reasoning_effort" ? "" : "";
+      }
+    }
+    return draft;
+  }
+
+  /// Only persisted config fields (drops view-only readiness/status fields).
+  function channelConfigOnly(channel) {
+    const pick = (cap, keys) => {
+      if (!channel[cap]) return null;
+      const out = { enabled: Boolean(channel[cap].enabled) };
+      for (const key of keys) if (channel[cap][key] !== undefined) out[key] = channel[cap][key];
+      return out;
+    };
+    return {
+      id: channel.id || "", name: channel.name || "", enabled: channel.enabled !== false,
+      base_url: channel.base_url || "", api_key_env: channel.api_key_env || "", timeout_secs: Number(channel.timeout_secs) || 120,
+      llm: pick("llm", ["model", "context_tokens", "max_output_tokens", "temperature", "reasoning_effort", "send_temperature", "timeout_secs", "base_url", "api_key_env"]),
+      image: pick("image", ["protocol", "model", "size", "timeout_secs", "base_url", "api_key_env"]),
+      video: pick("video", ["protocol", "model", "seconds", "size", "timeout_secs", "base_url", "api_key_env"]),
+      speech: pick("speech", ["protocol", "model", "voice", "rate", "timeout_secs", "base_url", "api_key_env"]),
+    };
+  }
+
+  function newChannelDraft(presetId = "custom") {
+    const preset = CHANNEL_PRESETS[presetId] || CHANNEL_PRESETS.custom;
+    const draft = ensureCapDrafts({
+      id: `ch-${Date.now().toString(36).slice(-6)}`,
+      name: "", enabled: true, base_url: preset.base_url || "", api_key_env: preset.api_key_env || "OPENAI_API_KEY", timeout_secs: 120,
+    });
+    applyPresetToDraft(draft, preset);
+    return draft;
+  }
+
+  function applyPresetToDraft(draft, preset) {
+    draft.base_url = preset.base_url || "";
+    draft.api_key_env = preset.api_key_env || "";
+    for (const cap of ["llm", "image", "video", "speech"]) {
+      if (preset[cap]) draft[cap] = { ...channelDefaults(cap), ...(cap === "llm" ? {} : {}), ...preset[cap] };
+      else if (cap !== "llm") draft[cap] = { ...channelDefaults(cap) };
+    }
+    if (preset === CHANNEL_PRESETS.custom) {
+      draft.llm = { ...channelDefaults("llm"), enabled: true };
+    }
+  }
+
+  function channelConfigs() {
+    return (channelsUI.view?.channels || []).map(channelConfigOnly);
+  }
+
+  async function loadChannels() {
+    if (channelsUI.loading) return;
+    channelsUI.loading = true;
+    channelsUI.error = "";
+    try {
+      const view = await api("/api/channels");
+      channelsUI.view = view;
+      settingsUI.channels = view;
+    } catch (error) {
+      channelsUI.error = error?.message || String(error);
+    } finally {
+      channelsUI.loading = false;
+      if (STATE.route.view === "settings" && (settingsUI.tab === "channels" || settingsUI.tab === "generation")) render();
+    }
+  }
+
+  async function putChannels(channels, fallback, successMessage) {
+    if (channelsUI.saving) return false;
+    channelsUI.saving = true;
+    channelsUI.error = "";
+    if (STATE.route.view === "settings" && settingsUI.tab === "channels") render();
+    try {
+      const view = await api("/api/channels", { method: "PUT", body: { channels, fallback } });
+      channelsUI.view = view;
+      settingsUI.channels = view;
+      if (successMessage) toast(successMessage, "success");
+      if (typeof refreshSettingsQuiet === "function") void refreshSettingsQuiet();
+      return true;
+    } catch (error) {
+      channelsUI.error = error?.message || String(error);
+      toast(channelsUI.error, "error", "未能保存模型渠道");
+      return false;
+    } finally {
+      channelsUI.saving = false;
+      if (STATE.route.view === "settings" && settingsUI.tab === "channels") render();
+    }
+  }
+
+  function channelTestLabel(status) {
+    return ({
+      connected: "连接成功", configured: "配置检查通过（未联网验证）", missing_key: "缺少密钥", unauthorized: "鉴权失败",
+      rate_limited: "限流或额度不足", invalid_config: "配置不完整或有误", disabled: "能力未启用", unreachable: "无法连接",
+      timeout: "请求超时", http_error: "服务返回错误", invalid_response: "响应格式不符", error: "测试失败",
+    })[status] || status || "测试结果";
+  }
+
+  function renderChannelTestRows(result) {
+    if (!result) return "";
+    const rows = CHANNEL_CAPS.filter((cap) => result[cap.id]).map((cap) => {
+      const item = result[cap.id];
+      return `<div class="channel-test-row ${item.ok ? "is-ok" : "is-fail"}"><strong>${cap.label} · ${esc(channelTestLabel(item.status))}${item.elapsed_ms ? ` · ${Number(item.elapsed_ms)} ms` : ""}</strong><span>${esc(item.detail || "")}</span></div>`;
+    }).join("");
+    return `<div class="channel-test-result" role="status">${rows || '<p class="field-hint">没有可测试的能力。</p>'}</div>`;
+  }
+
+  function channelCapChip(channel, cap) {
+    const cfg = channel[cap.id];
+    const status = channel[`${cap.id}_status`];
+    if (!cfg || !status) return "";
+    const state = status.ready ? "ready" : (status.configured && status.key_present ? "warn" : "off");
+    const detail = cfg.model ? ` · ${cfg.model}` : "";
+    return `<span class="channel-cap-chip is-${state}" title="${esc(status.detail || "")}"><i></i>${cap.label}${esc(detail)}</span>`;
+  }
+
+  function channelCardHtml(channel, index, total) {
+    const declared = CHANNEL_CAPS.filter((cap) => channel[cap.id]);
+    const issues = declared
+      .map((cap) => ({ cap, status: channel[`${cap.id}_status`] }))
+      .filter((item) => item.status && !item.status.ready)
+      .map((item) => `<p class="channel-issue">${item.cap.label}：${esc(item.status.detail)}</p>`)
+      .join("");
+    const test = channelsUI.testResults[channel.id];
+    return `<article class="channel-card${channel.enabled ? "" : " is-disabled"}" data-channel-id="${esc(channel.id)}">
+      <div class="channel-order" aria-label="优先级 ${index + 1}">${index + 1}</div>
+      <div class="channel-main">
+        <div class="channel-title">
+          <h3>${esc(channel.name || channel.id)}</h3>
+          <span class="status-badge status-${channel.enabled ? (channel.ready ? "ready" : "warning") : "off"}">${channel.enabled ? (channel.ready ? "已就绪" : "待补齐") : "已停用"}</span>
+          <span class="status-badge status-${declared.some((cap) => channel[`${cap.id}_status`]?.key_present) ? "ready" : "warning"}">${icon("key")}${declared.some((cap) => channel[`${cap.id}_status`]?.key_present) ? "已找到密钥" : "未找到密钥"}</span>
+        </div>
+        <code class="channel-url">${esc(channel.base_url || "未填写服务地址")}</code>
+        <div class="channel-caps">${declared.map((cap) => channelCapChip(channel, cap)).join("") || '<span class="channel-cap-chip is-off"><i></i>未启用任何能力</span>'}</div>
+        ${issues}
+        ${test ? renderChannelTestRows(test) : ""}
+      </div>
+      <div class="channel-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-channel-action="up" data-index="${index}"${index === 0 || channelsUI.saving ? " disabled" : ""} aria-label="上移渠道">${icon("arrow-left")}上移</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-channel-action="down" data-index="${index}"${index === total - 1 || channelsUI.saving ? " disabled" : ""} aria-label="下移渠道">下移${icon("arrow-right")}</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-channel-action="test" data-index="${index}"${channelsUI.saving ? " disabled" : ""}>测试</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-channel-action="edit" data-index="${index}"${channelsUI.saving ? " disabled" : ""}>编辑</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-channel-action="toggle" data-index="${index}"${channelsUI.saving ? " disabled" : ""}>${channel.enabled ? "停用" : "启用"}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-channel-action="delete" data-index="${index}"${channelsUI.saving ? " disabled" : ""}>移除</button>
+      </div>
+    </article>`;
+  }
+
+  function channelOrderLine(view) {
+    const parts = [
+      ["大模型", view.llm_order || []],
+      ["生图", view.image_order || []],
+      ["生视频", view.video_order || []],
+      ["语音合成", view.speech_order || []],
+    ];
+    return parts.map(([label, order]) => `<span class="channel-order-chip${order.length ? " is-ready" : " is-off"}"><i></i>${label}：${order.length ? esc(order.join(" → ")) : "未配置"}</span>`).join("");
+  }
+
+  function renderChannelsTab() {
+    if (!channelsUI.view && !channelsUI.loading && !channelsUI.error) void loadChannels();
+    const header = `<div class="panel-head"><div><span class="panel-kicker">MODEL CHANNELS</span><h2 class="panel-title">模型渠道</h2></div>
+      <button type="button" class="btn btn-primary btn-sm" data-channel-action="add"${channelsUI.saving ? " disabled" : ""}>${icon("plus")}添加渠道</button></div>`;
+    if (channelsUI.error && !channelsUI.view) {
+      return `<section class="panel settings-panel" id="settings-channels" tabindex="-1">${header}<div class="panel-body"><div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(channelsUI.error)}</span><button type="button" class="btn btn-secondary btn-sm" data-channel-action="retry">重新读取</button></div></div></section>`;
+    }
+    if (!channelsUI.view) {
+      return `<section class="panel settings-panel" id="settings-channels" tabindex="-1">${header}<div class="panel-body"><div class="state-card" role="status"><span class="spinner spinner-lg"></span>正在读取模型渠道…</div></div></section>`;
+    }
+    const view = channelsUI.view;
+    const channels = view.channels || [];
+    const intro = `<p class="settings-hint">${icon("plug")}<span><strong>按列表顺序调用</strong>：一个渠道可同时提供大模型、生图、生视频与语音合成。当前渠道额度不足、限流、鉴权失败或无法连接时，自动降级到下一个可用渠道；<strong>已受理的请求与超时不重试</strong>，避免重复计费。</span></p>`;
+    const fallback = `<label class="settings-switch channel-fallback"><input type="checkbox" data-channel-fallback${view.fallback ? " checked" : ""}${channelsUI.saving ? " disabled" : ""}><span><strong>额度不足时自动降级到下一个渠道</strong><small>关闭后只使用每个能力排在最前面的可用渠道，失败直接报错。</small></span></label>`;
+    const error = channelsUI.error ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(channelsUI.error)}</span></div>` : "";
+    const body = channels.length
+      ? `<div class="channel-order-row">${channelOrderLine(view)}</div><div class="channel-list">${channels.map((channel, index) => channelCardHtml(channel, index, channels.length)).join("")}</div>`
+      : `<div class="cap-empty">${icon("plug")}<div><strong>还没有模型渠道</strong><p>添加一个渠道即可同时配置大模型、生图、生视频或语音合成；也可以先加两个渠道，让它们在额度不足时互为备份。</p><button type="button" class="btn btn-primary btn-sm" data-channel-action="add">${icon("plus")}添加第一个渠道</button></div></div>`;
+    return `<section class="panel settings-panel" id="settings-channels" tabindex="-1">${header}
+      <div class="panel-body settings-fields">
+        ${intro}${fallback}
+        ${error}${body}
+        <p class="settings-hint">${icon("key")}<span>密钥只保存变量名，或在编辑器里粘贴后存入 Windows 凭据库（立即生效，不写进工作区配置）。未检测到密钥的能力不会参与调用。</span></p>
+      </div>
+    </section>`;
+  }
+
+  // ---------- channel editor (modal) ----------
+
+  function capField(label, name, value, attrs = "", hint = "") {
+    return `<label class="field"><span class="field-label">${label}</span><input class="text-input" name="${name}" value="${esc(value ?? "")}" ${attrs}>${hint ? `<p class="field-hint">${hint}</p>` : ""}</label>`;
+  }
+
+  function selectField(label, name, value, options) {
+    return `<label class="field"><span class="field-label">${label}</span><div class="select-wrap"><select class="select-input" name="${name}">${options.map(([id, text]) => `<option value="${esc(id)}"${String(value || "") === id ? " selected" : ""}>${esc(text)}</option>`).join("")}</select>${icon("chevron-down", "select-chevron")}</div></label>`;
+  }
+
+  function protocolOptions(kind, value) {
+    return Object.entries(CAP_PROTOCOLS[kind]).map(([id, info]) => [id, info.label]);
+  }
+
+  function capOverrideFields(cap, draft) {
+    return `<details class="channel-cap-advanced"><summary>独立地址与密钥（可选，默认沿用渠道）</summary><div class="cap-field-grid">
+      ${capField("服务地址覆盖", `${cap}.base_url`, draft[cap].base_url, 'type="url" autocomplete="off" spellcheck="false" placeholder="留空沿用渠道服务地址"')}
+      ${capField("密钥变量覆盖", `${cap}.api_key_env`, draft[cap].api_key_env, 'autocomplete="off" spellcheck="false" placeholder="留空沿用渠道密钥变量"')}
+    </div></details>`;
+  }
+
+  function channelCapBody(cap, draft) {
+    const d = draft[cap];
+    if (cap === "llm") {
+      return `<div class="cap-field-grid">
+          ${capField("模型名称", "llm.model", d.model, 'required maxlength="200" autocomplete="off" spellcheck="false" placeholder="例如 gpt-4.1-mini / doubao-seed-1-6"')}
+          ${capField("上下文窗口（token）", "llm.context_tokens", d.context_tokens ?? "", 'type="number" min="1024" max="10000000" step="1" placeholder="留空跟随模型，例如 128000"')}
+        </div>
+        <div class="cap-field-grid">
+          ${capField("最大输出（token）", "llm.max_output_tokens", d.max_output_tokens ?? "", 'type="number" min="1" max="1000000" step="1" placeholder="选填，例如 4096"')}
+          ${selectField("思考强度", "llm.reasoning_effort", d.reasoning_effort || "", [["", "跟随模型"], ["none", "关闭思考"], ["minimal", "最低"], ["low", "低"], ["medium", "中"], ["high", "高"]])}
+        </div>
+        <p class="field-hint">上下文窗口用于自动裁剪参考资料并预留输出空间；最大输出会作为 max_tokens 发送，部分推理模型不支持时可留空。留空均保持模型默认行为。</p>
+        <details class="channel-cap-advanced"><summary>温度、超时与独立地址（可选）</summary><div class="cap-field-grid">
+          ${capField("温度（0–2）", "llm.temperature", d.temperature ?? 0.6, 'type="number" min="0" max="2" step="0.01"')}
+          ${capField("请求超时（秒）", "llm.timeout_secs", d.timeout_secs ?? "", 'type="number" min="1" max="3600" step="1" placeholder="留空沿用渠道超时"')}
+          <label class="settings-switch cap-switch"><input type="checkbox" name="llm.send_temperature"${d.send_temperature !== false ? " checked" : ""}><span><strong>发送温度参数</strong><small>启用思考强度时会自动不发送温度。</small></span></label>
+          ${capField("服务地址覆盖", "llm.base_url", d.base_url, 'type="url" autocomplete="off" spellcheck="false" placeholder="留空沿用渠道服务地址"')}
+          ${capField("密钥变量覆盖", "llm.api_key_env", d.api_key_env, 'autocomplete="off" spellcheck="false" placeholder="留空沿用渠道密钥变量"')}
+        </div></details>`;
+    }
+    if (cap === "image") {
+      return `<div class="cap-field-grid">
+          ${selectField("协议格式", "image.protocol", d.protocol, protocolOptions("image", d.protocol))}
+          ${capField("模型 ID", "image.model", d.model, 'required maxlength="200" autocomplete="off" spellcheck="false" placeholder="例如 gpt-image-1"')}
+        </div>
+        <div class="cap-field-grid">
+          ${capField("默认图片尺寸", "image.size", d.size, 'required pattern="[0-9]+x[0-9]+" placeholder="1024x1024"')}
+          ${capField("请求超时（秒）", "image.timeout_secs", d.timeout_secs ?? "", 'type="number" min="1" max="3600" step="1" placeholder="留空沿用渠道超时"')}
+        </div>
+        ${capOverrideFields(cap, draft)}`;
+    }
+    if (cap === "video") {
+      return `<div class="cap-field-grid">
+          ${selectField("协议格式", "video.protocol", d.protocol, protocolOptions("video", d.protocol))}
+          ${capField("模型 ID", "video.model", d.model, 'required maxlength="200" autocomplete="off" spellcheck="false" placeholder="例如 sora-2"')}
+        </div>
+        <div class="cap-field-grid">
+          ${capField("默认时长（秒，1–60）", "video.seconds", d.seconds ?? 4, 'type="number" min="1" max="60" step="1" required')}
+          ${capField("默认尺寸", "video.size", d.size, 'required pattern="[0-9]+x[0-9]+" placeholder="720x1280"')}
+        </div>
+        <div class="cap-field-grid">
+          ${capField("请求超时（秒）", "video.timeout_secs", d.timeout_secs ?? "", 'type="number" min="1" max="3600" step="1" placeholder="留空沿用渠道超时"')}
+        </div>
+        ${capOverrideFields(cap, draft)}`;
+    }
+    return `<div class="cap-field-grid">
+        ${selectField("语音引擎", "speech.protocol", d.protocol, [["openai", "OpenAI 兼容语音 · /audio/speech"], ["volc", "火山引擎豆包语音（原生）"]])}
+        ${capField("模型 / 资源 ID", "speech.model", d.model, 'required maxlength="200" autocomplete="off" spellcheck="false" placeholder="例如 tts-1 / seed-tts-3.0"')}
+      </div>
+      <div class="cap-field-grid">
+        ${capField("音色 ID", "speech.voice", d.voice, 'required maxlength="120" autocomplete="off" spellcheck="false" placeholder="例如 alloy / nova / zh_female_vv_uranus_bigtts"')}
+        ${capField("语速", "speech.rate", d.rate ?? 0, 'type="number" min="-5" max="10" step="1" required')}
+      </div>
+      <div class="cap-field-grid">
+        ${capField("请求超时（秒）", "speech.timeout_secs", d.timeout_secs ?? "", 'type="number" min="1" max="3600" step="1" placeholder="留空沿用渠道超时"')}
+      </div>
+      ${capOverrideFields(cap, draft)}`;
+  }
+
+  function channelEditorBody() {
+    const editor = channelsUI.editor;
+    if (!editor) return "";
+    const d = editor.draft;
+    const presets = Object.entries(CHANNEL_PRESETS).map(([id, preset]) => `<button type="button" class="cap-preset" data-channel-action="preset" data-preset="${id}">${esc(preset.label)}</button>`).join("");
+    const caps = CHANNEL_CAPS.map((cap) => `<fieldset class="channel-cap${d[cap.id]?.enabled ? " is-on" : ""}" data-channel-cap="${cap.id}">
+        <label class="channel-cap-head"><input type="checkbox" data-channel-cap-toggle="${cap.id}"${d[cap.id]?.enabled ? " checked" : ""}><strong>${icon(cap.icon)}${cap.label}</strong><small>${{ llm: "脚本、预审、委托与 AI 策略", image: "分镜与手动试跑生图", video: "分镜与手动试跑生视频", speech: "试听与分镜配音" }[cap.id]}</small></label>
+        <div class="channel-cap-body"${d[cap.id]?.enabled ? "" : " hidden"}>${channelCapBody(cap.id, d)}</div>
+      </fieldset>`).join("");
+    return `<form id="channel-editor-form" class="channel-editor" autocomplete="off" novalidate>
+      <input type="hidden" name="channel_id" value="${esc(d.id)}">
+      <div class="channel-preset-row"><span>快速填充</span>${presets}</div>
+      <div class="cap-field-grid">
+        <label class="field"><span class="field-label">渠道名称</span><input class="text-input" name="name" value="${esc(d.name || "")}" maxlength="60" required placeholder="例如 火山方舟 · 主账号"></label>
+        <label class="field"><span class="field-label">渠道 ID <span class="field-opt">字母、数字、-、_</span></span><input class="text-input" name="id_display" value="${esc(d.id || "")}" maxlength="48" pattern="[A-Za-z0-9_-]+" required autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="cap-field-grid">
+        <label class="field"><span class="field-label">服务地址（Base URL）</span><input class="text-input" name="base_url" value="${esc(d.base_url || "")}" placeholder="https://api.openai.com/v1" type="url" required autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span class="field-label">密钥环境变量名</span><input class="text-input" name="api_key_env" value="${esc(d.api_key_env || "")}" placeholder="OPENAI_API_KEY" pattern="[A-Za-z_][A-Za-z0-9_]*" required autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="cap-field-grid">
+        <label class="field"><span class="field-label">默认超时（秒）</span><input class="text-input" name="timeout_secs" type="number" min="1" max="3600" step="1" value="${esc(d.timeout_secs ?? 120)}" required></label>
+        <label class="settings-switch cap-switch"><input type="checkbox" name="enabled"${d.enabled ? " checked" : ""}><span><strong>启用这个渠道</strong><small>停用后保留配置，但不会参与调用或降级。</small></span></label>
+      </div>
+      <div class="channel-secret-row">
+        <label class="field"><span class="field-label">密钥值 <span class="field-opt">可选 · 存入 Windows 凭据库，不写进工作区</span></span>
+          <div class="channel-secret-input"><input class="text-input" type="password" id="channel-secret-value" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="粘贴 API Key 后点右侧按钮；同名环境变量优先"><button type="button" class="btn btn-secondary btn-sm" data-channel-action="secret-save">保存密钥</button></div></label>
+      </div>
+      <div class="channel-caps-editor">${caps}</div>
+      <div id="channel-editor-error" class="form-alert" role="alert" hidden></div>
+      <div id="channel-test-slot">${channelsUI.testError ? `<div class="form-alert" role="alert">${icon("alert-circle")}<span>${esc(channelsUI.testError)}</span></div>` : renderChannelTestRows(channelsUI.testResult)}</div>
+    </form>`;
+  }
+
+  function channelEditorFooter() {
+    const busy = channelsUI.testing || channelsUI.saving;
+    return `<button type="button" class="btn btn-secondary" data-action="close-modal"${channelsUI.saving ? " disabled" : ""}>取消</button>
+      <button type="button" class="btn btn-secondary" data-channel-action="test-editor"${busy ? " disabled" : ""}>${channelsUI.testing ? '<span class="spinner"></span>正在测试…' : "测试连接"}</button>
+      <button type="submit" form="channel-editor-form" class="btn btn-primary"${busy ? " disabled" : ""}>${channelsUI.saving ? "保存中…" : "保存渠道"}</button>`;
+  }
+
+  function paintChannelEditor() {
+    const panel = $("#modal-root .modal-panel");
+    if (!panel || !channelsUI.editor) return;
+    const body = $(".modal-body", panel);
+    const footer = $(".modal-footer", panel);
+    if (body) body.innerHTML = channelEditorBody();
+    if (footer) footer.innerHTML = channelEditorFooter();
+    panel.dataset.dirty = "true";
+  }
+
+  function openChannelEditor(index = null, presetId = null) {
+    if (channelsUI.saving) return;
+    let draft;
+    if (index != null && channelsUI.view?.channels?.[index]) {
+      draft = ensureCapDrafts(channelConfigOnly(channelsUI.view.channels[index]));
+    } else {
+      draft = newChannelDraft(presetId || "custom");
+    }
+    channelsUI.editor = { index, draft };
+    channelsUI.testResult = null;
+    channelsUI.testError = "";
+    openModal({
+      eyebrow: "MODEL CHANNEL", title: index == null ? "添加模型渠道" : "编辑模型渠道",
+      desc: "一个渠道可同时提供多种能力；调用时按渠道列表顺序优先使用，失败可自动降级。密钥只保存变量名或存入 Windows 凭据库。",
+      size: "lg",
+      body: channelEditorBody(),
+      footer: channelEditorFooter(),
+    });
+  }
+
+  function captureChannelEditor() {
+    const form = $("#channel-editor-form");
+    const editor = channelsUI.editor;
+    if (!form || !editor) return;
+    const val = (name) => { const el = form.elements.namedItem(name); return el ? el.value : undefined; };
+    const num = (name) => {
+      const el = form.elements.namedItem(name);
+      if (!el) return null;
+      const raw = String(el.value ?? "").trim();
+      if (!raw) return null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : null;
+    };
+    const d = editor.draft;
+    const idInput = form.elements.namedItem("id_display");
+    d.id = String(idInput ? idInput.value : val("channel_id") ?? d.id).trim();
+    d.name = String(val("name") ?? "").trim();
+    d.enabled = Boolean(form.elements.namedItem("enabled")?.checked);
+    d.base_url = String(val("base_url") ?? "").trim();
+    d.api_key_env = String(val("api_key_env") ?? "").trim();
+    d.timeout_secs = num("timeout_secs") || 120;
+    for (const cap of ["llm", "image", "video", "speech"]) {
+      const toggle = form.querySelector(`[data-channel-cap-toggle="${cap}"]`);
+      const c = { ...(d[cap] || channelDefaults(cap)), enabled: Boolean(toggle?.checked) };
+      if (cap === "llm") {
+        c.model = String(val("llm.model") ?? "").trim();
+        c.context_tokens = num("llm.context_tokens");
+        c.max_output_tokens = num("llm.max_output_tokens");
+        const temp = num("llm.temperature");
+        c.temperature = temp == null ? 0.6 : temp;
+        c.reasoning_effort = String(val("llm.reasoning_effort") || "").trim();
+        c.send_temperature = Boolean(form.elements.namedItem("llm.send_temperature")?.checked);
+        c.timeout_secs = num("llm.timeout_secs");
+        c.base_url = String(val("llm.base_url") ?? "").trim();
+        c.api_key_env = String(val("llm.api_key_env") ?? "").trim();
+      } else if (cap === "image") {
+        c.protocol = String(val("image.protocol") || c.protocol || "openai_images");
+        c.model = String(val("image.model") ?? "").trim();
+        c.size = String(val("image.size") ?? "").trim().toLowerCase();
+        c.timeout_secs = num("image.timeout_secs");
+        c.base_url = String(val("image.base_url") ?? "").trim();
+        c.api_key_env = String(val("image.api_key_env") ?? "").trim();
+      } else if (cap === "video") {
+        c.protocol = String(val("video.protocol") || c.protocol || "openai_videos");
+        c.model = String(val("video.model") ?? "").trim();
+        c.seconds = num("video.seconds") || 4;
+        c.size = String(val("video.size") ?? "").trim().toLowerCase();
+        c.timeout_secs = num("video.timeout_secs");
+        c.base_url = String(val("video.base_url") ?? "").trim();
+        c.api_key_env = String(val("video.api_key_env") ?? "").trim();
+      } else {
+        c.protocol = String(val("speech.protocol") || c.protocol || "openai");
+        c.model = String(val("speech.model") ?? "").trim();
+        c.voice = String(val("speech.voice") ?? "").trim();
+        c.rate = num("speech.rate");
+        if (c.rate == null) c.rate = 0;
+        c.timeout_secs = num("speech.timeout_secs");
+        c.base_url = String(val("speech.base_url") ?? "").trim();
+        c.api_key_env = String(val("speech.api_key_env") ?? "").trim();
+      }
+      d[cap] = c;
+    }
+    editor.draft = d;
+  }
+
+  function channelPayloadFromDraft(d) {
+    const out = {
+      id: d.id, name: d.name, enabled: Boolean(d.enabled), base_url: d.base_url,
+      api_key_env: d.api_key_env, timeout_secs: Number(d.timeout_secs) || 120,
+    };
+    let enabled = 0;
+    for (const cap of ["llm", "image", "video", "speech"]) {
+      const c = d[cap];
+      if (!c?.enabled) continue;
+      enabled += 1;
+      if (c.timeout_secs == null) delete c.timeout_secs;
+      if (!c.base_url) delete c.base_url;
+      if (!c.api_key_env) delete c.api_key_env;
+      if (cap === "llm") {
+        if (c.context_tokens == null) delete c.context_tokens;
+        if (c.max_output_tokens == null) delete c.max_output_tokens;
+        if (!c.reasoning_effort) delete c.reasoning_effort;
+      }
+      if (cap === "speech" && !c.voice) delete c.voice;
+      out[cap] = { ...c, enabled: true };
+    }
+    return enabled ? out : null;
+  }
+
+  function editorError(message) {
+    const slot = $("#channel-editor-error");
+    if (!slot) return toast(message, "error");
+    slot.innerHTML = `${icon("alert-circle")}<span>${esc(message)}</span>`;
+    slot.hidden = false;
+    slot.scrollIntoView({ block: "nearest" });
+  }
+
+  async function saveChannelEditor() {
+    if (!channelsUI.editor || channelsUI.saving || channelsUI.testing) return;
+    captureChannelEditor();
+    const payload = channelPayloadFromDraft(channelsUI.editor.draft);
+    if (!payload) return editorError("请至少启用一种能力（大模型 / 生图 / 生视频 / 语音合成）。");
+    if (!/^[A-Za-z0-9_-]{1,48}$/.test(payload.id)) return editorError("渠道 ID 只能包含字母、数字、短横线与下划线。");
+    const list = channelConfigs();
+    const editor = channelsUI.editor;
+    if (editor.index == null) list.push(payload);
+    else list[editor.index] = payload;
+    channelsUI.saving = true;
+    const currentPanel = $("#modal-root");
+    channelsUI.editor = editor;
+    try {
+      const view = await api("/api/channels", { method: "PUT", body: { channels: list, fallback: channelsUI.view?.fallback !== false } });
+      channelsUI.view = view;
+      settingsUI.channels = view;
+      channelsUI.editor = null;
+      channelsUI.testResult = null;
+      channelsUI.testError = "";
+      // Clear the busy flag before re-rendering so the freshly rendered
+      // channel card actions are not left disabled.
+      channelsUI.saving = false;
+      if (currentPanel && currentPanel.childElementCount) closeModal();
+      toast(editor.index == null ? "渠道已添加。" : "渠道已更新。", "success");
+      if (typeof refreshSettingsQuiet === "function") void refreshSettingsQuiet();
+      if (STATE.route.view === "settings") render();
+    } catch (error) {
+      channelsUI.saving = false;
+      editorError(error?.message || String(error));
+      return;
+    }
+  }
+
+  async function testChannelEditor() {
+    if (!channelsUI.editor || channelsUI.testing || channelsUI.saving) return;
+    captureChannelEditor();
+    const payload = channelPayloadFromDraft(channelsUI.editor.draft);
+    if (!payload) return editorError("请至少启用一种能力再测试。");
+    channelsUI.testing = true;
+    channelsUI.testResult = null;
+    channelsUI.testError = "";
+    paintChannelEditor();
+    try {
+      channelsUI.testResult = await api("/api/channels/test", { method: "POST", body: payload });
+      toast(channelsUI.testResult.ok ? "渠道测试通过。" : "渠道测试未全部通过，请查看结果。", channelsUI.testResult.ok ? "success" : "warning");
+    } catch (error) {
+      channelsUI.testError = error?.message || String(error);
+    } finally {
+      channelsUI.testing = false;
+      paintChannelEditor();
+    }
+  }
+
+  async function saveChannelSecretFromEditor() {
+    const form = $("#channel-editor-form");
+    if (!form) return;
+    const name = String(form.elements.namedItem("api_key_env")?.value || "").trim();
+    const input = $("#channel-secret-value");
+    const value = String(input?.value || "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name)) return editorError("请先填写有效的密钥环境变量名（字母、数字、下划线，以字母或下划线开头）。");
+    if (!value) return editorError("请先粘贴要保存的密钥值。");
+    captureChannelEditor();
+    try {
+      await api(`/api/secrets/${encodeURIComponent(name)}`, { method: "PUT", body: { value } });
+      if (input) input.value = "";
+      toast(`密钥已存入 Windows 凭据库，立即生效（${name}）。`, "success", "已保存密钥");
+      await loadChannelsQuiet();
+    } catch (error) {
+      editorError(error?.message || String(error));
+    }
+  }
+
+  async function loadChannelsQuiet() {
+    try {
+      const view = await api("/api/channels");
+      channelsUI.view = view;
+      settingsUI.channels = view;
+      channelsUI.testResult = null; // presence changed; re-test if needed
+    } catch (_) { /* keep previous state */ }
+  }
+
+  async function testChannelAt(index) {
+    const channel = channelsUI.view?.channels?.[index];
+    if (!channel || channelsUI.saving) return;
+    const payload = channelConfigOnly(channel);
+    toast(`正在测试「${channel.name || channel.id}」…`, "info");
+    try {
+      channelsUI.testResults[channel.id] = await api("/api/channels/test", { method: "POST", body: payload });
+      const result = channelsUI.testResults[channel.id];
+      toast(result.ok ? `「${channel.name || channel.id}」测试通过。` : `「${channel.name || channel.id}」测试未全部通过。`, result.ok ? "success" : "warning");
+    } catch (error) {
+      channelsUI.testResults[channel.id] = { llm: null, ok: false, detail: error?.message || String(error) };
+      toast(error?.message || String(error), "error");
+    }
+    if (STATE.route.view === "settings" && settingsUI.tab === "channels") render();
+  }
+
+  async function moveChannel(index, delta) {
+    const list = channelConfigs();
+    const target = index + delta;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target], list[index]];
+    await putChannels(list, channelsUI.view?.fallback !== false, delta < 0 ? "已上移渠道，调用优先级已更新。" : "已下移渠道，调用优先级已更新。");
+  }
+
+  async function toggleChannelAt(index) {
+    const list = channelConfigs();
+    if (!list[index]) return;
+    const name = list[index].name || list[index].id;
+    list[index].enabled = !list[index].enabled;
+    await putChannels(list, channelsUI.view?.fallback !== false, list[index].enabled ? `已启用「${name}」。` : `已停用「${name}」。`);
+  }
+
+  async function deleteChannelAt(index) {
+    const list = channelConfigs();
+    const name = list[index]?.name || list[index]?.id || "这个渠道";
+    if (!window.confirm(`移除渠道「${name}」？\n只会删除这条本地配置，不会注销或删除服务商账号。`)) return;
+    list.splice(index, 1);
+    await putChannels(list, channelsUI.view?.fallback !== false, `已移除「${name}」。`);
+  }
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.("[data-channel-action]");
+    if (!button) return;
+    const { channelAction, index, preset } = button.dataset;
+    if (channelAction === "add") openChannelEditor(null);
+    else if (channelAction === "retry") { channelsUI.error = ""; channelsUI.view = null; void loadChannels(); }
+    else if (channelAction === "edit") openChannelEditor(Number(index));
+    else if (channelAction === "up") void moveChannel(Number(index), -1);
+    else if (channelAction === "down") void moveChannel(Number(index), 1);
+    else if (channelAction === "toggle") void toggleChannelAt(Number(index));
+    else if (channelAction === "delete") void deleteChannelAt(Number(index));
+    else if (channelAction === "test") void testChannelAt(Number(index));
+    else if (channelAction === "test-editor") void testChannelEditor();
+    else if (channelAction === "secret-save") void saveChannelSecretFromEditor();
+    else if (channelAction === "preset" && channelsUI.editor) {
+      captureChannelEditor();
+      const chosen = CHANNEL_PRESETS[preset];
+      if (!chosen) return;
+      applyPresetToDraft(channelsUI.editor.draft, chosen);
+      channelsUI.testResult = null;
+      channelsUI.testError = "";
+      paintChannelEditor();
+    }
   });
+
+  document.addEventListener("change", (event) => {
+    const fallback = event.target.closest?.("[data-channel-fallback]");
+    if (fallback) {
+      void putChannels(channelConfigs(), Boolean(fallback.checked), fallback.checked ? "已开启自动降级。" : "已关闭自动降级。");
+      return;
+    }
+    const capToggle = event.target.closest?.("[data-channel-cap-toggle]");
+    if (capToggle && channelsUI.editor) {
+      captureChannelEditor();
+      paintChannelEditor();
+    }
+  });
+
+  document.addEventListener("input", (event) => {
+    if (event.target.closest?.("#channel-editor-form")) {
+      if (channelsUI.editor && !channelsUI.testing) captureChannelEditor();
+    }
+  });
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    // Use getAttribute: a form control named `id` would shadow `form.id`.
+    if (!form || form.getAttribute?.("id") !== "channel-editor-form") return;
+    event.preventDefault();
+    event.stopPropagation();
+    void saveChannelEditor();
+  }, true);
 
 // In-app updater UI. GitHub Releases is the only update source for now.
 // Downloads are verified by the Rust updater plugin with the embedded public key

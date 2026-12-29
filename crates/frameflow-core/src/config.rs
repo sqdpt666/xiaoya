@@ -61,6 +61,14 @@ pub struct AiConfig {
     /// Values: none | minimal | low | medium | high.
     #[serde(default)]
     pub reasoning_effort: Option<String>,
+    /// Model context window in tokens (input + output). None leaves it to the
+    /// model. When set, optional reference material is trimmed to fit and
+    /// `max_output_tokens` is reserved out of the window.
+    #[serde(default)]
+    pub context_tokens: Option<u32>,
+    /// Requested maximum output tokens. None omits `max_tokens` from requests.
+    #[serde(default)]
+    pub max_output_tokens: Option<u32>,
     /// When false, the temperature field is omitted from the request.
     #[serde(default = "default_include_temperature")]
     pub send_temperature: bool,
@@ -78,6 +86,8 @@ impl Default for AiConfig {
             timeout_secs: 120,
             temperature: 0.6,
             reasoning_effort: None,
+            context_tokens: None,
+            max_output_tokens: None,
             send_temperature: default_include_temperature(),
             extra_instructions: String::new(),
             cli: CliToolConfig::default(),
@@ -104,6 +114,10 @@ pub struct TtsConfig {
     pub trailing_silence_ms: u32,
     pub min_scene_secs: f32,
     pub cli: CliToolConfig,
+    /// Voice used for scenes narrated by the asking companion (`buddy`).
+    /// Same voice naming as `voice`; omitted means both share `voice`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partner_voice: Option<String>,
 }
 
 impl Default for TtsConfig {
@@ -126,6 +140,7 @@ impl Default for TtsConfig {
                 timeout_secs: 120,
                 ..CliToolConfig::default()
             },
+            partner_voice: None,
         }
     }
 }
@@ -259,6 +274,397 @@ pub struct CapabilitiesConfig {
     pub image: ImageModelConfig,
     pub video: VideoModelConfig,
     pub mcp_tools: Vec<McpToolConfig>,
+}
+
+fn channel_true() -> bool {
+    true
+}
+
+/// Speech engine behind a channel's speech capability.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeechProtocol {
+    /// OpenAI-compatible `/audio/speech`.
+    #[serde(rename = "openai")]
+    #[default]
+    OpenAi,
+    /// Volcengine Doubao speech (native WebSocket/HTTP).
+    Volc,
+}
+
+/// LLM capability of one channel. The surrounding channel supplies the shared
+/// base URL, credential name and timeout unless overridden here.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelLlmConfig {
+    pub enabled: bool,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_tokens: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_output_tokens: Option<u32>,
+    pub temperature: f32,
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
+    #[serde(default = "default_include_temperature")]
+    pub send_temperature: bool,
+    /// Capability-level timeout override (seconds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_secs: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_env: Option<String>,
+}
+
+impl Default for ChannelLlmConfig {
+    fn default() -> Self {
+        let ai = AiConfig::default();
+        Self {
+            enabled: true,
+            model: ai.model,
+            context_tokens: None,
+            max_output_tokens: None,
+            temperature: ai.temperature,
+            reasoning_effort: None,
+            send_temperature: ai.send_temperature,
+            timeout_secs: None,
+            base_url: None,
+            api_key_env: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelImageConfig {
+    pub enabled: bool,
+    pub protocol: ImageProtocol,
+    pub model: String,
+    pub size: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_secs: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_env: Option<String>,
+}
+
+impl Default for ChannelImageConfig {
+    fn default() -> Self {
+        let image = ImageModelConfig::default();
+        Self {
+            enabled: true,
+            protocol: image.protocol,
+            model: image.model,
+            size: image.size,
+            timeout_secs: None,
+            base_url: None,
+            api_key_env: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelVideoConfig {
+    pub enabled: bool,
+    pub protocol: VideoProtocol,
+    pub model: String,
+    pub seconds: u32,
+    pub size: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_secs: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_env: Option<String>,
+}
+
+impl Default for ChannelVideoConfig {
+    fn default() -> Self {
+        let video = VideoModelConfig::default();
+        Self {
+            enabled: true,
+            protocol: video.protocol,
+            model: video.model,
+            seconds: video.seconds,
+            size: video.size,
+            timeout_secs: None,
+            base_url: None,
+            api_key_env: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelSpeechConfig {
+    pub enabled: bool,
+    pub protocol: SpeechProtocol,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
+    pub rate: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_secs: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_env: Option<String>,
+}
+
+impl Default for ChannelSpeechConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            protocol: SpeechProtocol::OpenAi,
+            model: "tts-1".into(),
+            voice: None,
+            rate: 0,
+            timeout_secs: None,
+            base_url: None,
+            api_key_env: None,
+        }
+    }
+}
+
+/// One model channel: a provider connection (base URL + credential reference)
+/// that can expose several capabilities at once — LLM, image, video, speech.
+/// Channel order is the call priority order; fallback walks down the list.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelConfig {
+    pub id: String,
+    pub name: String,
+    #[serde(default = "channel_true")]
+    pub enabled: bool,
+    /// Shared OpenAI-compatible style base URL for this channel.
+    pub base_url: String,
+    /// Name of the environment variable / OS credential holding the key.
+    /// Secret values are never written into config.toml.
+    pub api_key_env: String,
+    pub timeout_secs: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub llm: Option<ChannelLlmConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<ChannelImageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<ChannelVideoConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speech: Option<ChannelSpeechConfig>,
+}
+
+impl Default for ChannelConfig {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            name: String::new(),
+            enabled: true,
+            base_url: String::new(),
+            api_key_env: String::new(),
+            timeout_secs: 120,
+            llm: None,
+            image: None,
+            video: None,
+            speech: None,
+        }
+    }
+}
+
+impl ChannelConfig {
+    pub fn display_name(&self) -> String {
+        let name = self.name.trim();
+        if name.is_empty() {
+            self.id.trim().to_string()
+        } else {
+            name.to_string()
+        }
+    }
+
+    /// Effective base URL for a capability (capability override wins).
+    pub fn effective_base_url<'a>(&'a self, override_url: Option<&'a String>) -> &'a str {
+        override_url
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .unwrap_or(self.base_url.trim())
+    }
+
+    /// Effective credential env-var name for a capability.
+    pub fn effective_key_env<'a>(&'a self, override_key: Option<&'a String>) -> &'a str {
+        override_key
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+            .unwrap_or(self.api_key_env.trim())
+    }
+
+    pub fn effective_timeout(&self, override_timeout: Option<u64>) -> u64 {
+        override_timeout.unwrap_or(self.timeout_secs).max(1)
+    }
+
+    pub fn ai_config(&self, extra_instructions: &str) -> Option<AiConfig> {
+        let llm = self.llm.as_ref()?;
+        Some(AiConfig {
+            provider: AiProviderKind::OpenAi,
+            base_url: self.effective_base_url(llm.base_url.as_ref()).to_string(),
+            model: llm.model.trim().to_string(),
+            api_key_env: self.effective_key_env(llm.api_key_env.as_ref()).to_string(),
+            timeout_secs: self.effective_timeout(llm.timeout_secs),
+            temperature: llm.temperature,
+            reasoning_effort: llm.reasoning_effort.clone(),
+            context_tokens: llm.context_tokens,
+            max_output_tokens: llm.max_output_tokens,
+            send_temperature: llm.send_temperature,
+            extra_instructions: extra_instructions.to_string(),
+            cli: CliToolConfig::default(),
+        })
+    }
+
+    pub fn image_config(&self) -> Option<ImageModelConfig> {
+        let image = self.image.as_ref()?;
+        Some(ImageModelConfig {
+            enabled: self.enabled && image.enabled,
+            protocol: image.protocol,
+            base_url: self.effective_base_url(image.base_url.as_ref()).to_string(),
+            model: image.model.trim().to_string(),
+            api_key_env: self.effective_key_env(image.api_key_env.as_ref()).to_string(),
+            size: image.size.clone(),
+            timeout_secs: self.effective_timeout(image.timeout_secs),
+        })
+    }
+
+    pub fn video_config(&self) -> Option<VideoModelConfig> {
+        let video = self.video.as_ref()?;
+        Some(VideoModelConfig {
+            enabled: self.enabled && video.enabled,
+            protocol: video.protocol,
+            base_url: self.effective_base_url(video.base_url.as_ref()).to_string(),
+            model: video.model.trim().to_string(),
+            api_key_env: self.effective_key_env(video.api_key_env.as_ref()).to_string(),
+            seconds: video.seconds,
+            size: video.size.clone(),
+            timeout_secs: self.effective_timeout(video.timeout_secs),
+        })
+    }
+
+    /// Build a TTS config for this channel's speech capability. Global speech
+    /// preferences (silence, pacing, CLI fallback) come from the workspace TTS
+    /// settings.
+    pub fn tts_config(&self, globals: &TtsConfig) -> Option<TtsConfig> {
+        let speech = self.speech.as_ref()?;
+        let provider = match speech.protocol {
+            SpeechProtocol::OpenAi => TtsProviderKind::OpenAi,
+            SpeechProtocol::Volc => TtsProviderKind::Volc,
+        };
+        Some(TtsConfig {
+            partner_voice: None,
+            provider,
+            voice: speech.voice.clone(),
+            model: speech.model.trim().to_string(),
+            base_url: self.effective_base_url(speech.base_url.as_ref()).to_string(),
+            api_key_env: self.effective_key_env(speech.api_key_env.as_ref()).to_string(),
+            timeout_secs: self.effective_timeout(speech.timeout_secs),
+            rate: speech.rate,
+            trailing_silence_ms: globals.trailing_silence_ms,
+            min_scene_secs: globals.min_scene_secs,
+            cli: globals.cli.clone(),
+        })
+    }
+
+    pub fn llm_from_ai(ai: &AiConfig) -> ChannelLlmConfig {
+        ChannelLlmConfig {
+            enabled: true,
+            model: ai.model.clone(),
+            context_tokens: ai.context_tokens,
+            max_output_tokens: ai.max_output_tokens,
+            temperature: ai.temperature,
+            reasoning_effort: ai.reasoning_effort.clone(),
+            send_temperature: ai.send_temperature,
+            timeout_secs: Some(ai.timeout_secs),
+            base_url: Some(ai.base_url.clone()),
+            api_key_env: Some(ai.api_key_env.clone()),
+        }
+    }
+
+    pub fn image_from_config(image: &ImageModelConfig) -> ChannelImageConfig {
+        ChannelImageConfig {
+            enabled: image.enabled,
+            protocol: image.protocol,
+            model: image.model.clone(),
+            size: image.size.clone(),
+            timeout_secs: Some(image.timeout_secs),
+            base_url: Some(image.base_url.clone()),
+            api_key_env: Some(image.api_key_env.clone()),
+        }
+    }
+
+    pub fn video_from_config(video: &VideoModelConfig) -> ChannelVideoConfig {
+        ChannelVideoConfig {
+            enabled: video.enabled,
+            protocol: video.protocol,
+            model: video.model.clone(),
+            seconds: video.seconds,
+            size: video.size.clone(),
+            timeout_secs: Some(video.timeout_secs),
+            base_url: Some(video.base_url.clone()),
+            api_key_env: Some(video.api_key_env.clone()),
+        }
+    }
+
+    pub fn speech_from_tts(tts: &TtsConfig) -> ChannelSpeechConfig {
+        ChannelSpeechConfig {
+            enabled: true,
+            protocol: if tts.provider == TtsProviderKind::Volc {
+                SpeechProtocol::Volc
+            } else {
+                SpeechProtocol::OpenAi
+            },
+            model: tts.model.clone(),
+            voice: tts.voice.clone(),
+            rate: tts.rate,
+            timeout_secs: Some(tts.timeout_secs),
+            base_url: Some(tts.base_url.clone()),
+            api_key_env: Some(tts.api_key_env.clone()),
+        }
+    }
+}
+
+/// Workspace channel list. Order defines call priority: the first enabled
+/// channel that exposes a capability is primary, later ones are fallbacks.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelsConfig {
+    pub items: Vec<ChannelConfig>,
+    /// Automatically fall back to the next channel when the current one is
+    /// exhausted (quota), rate limited, rejects authentication, is unreachable,
+    /// or the model's context window is too small.
+    pub fallback: bool,
+}
+
+impl Default for ChannelsConfig {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            fallback: true,
+        }
+    }
+}
+
+impl ChannelsConfig {
+    /// Default (no channels, fallback on) configs are omitted when saving so
+    /// legacy workspaces keep the old on-disk shape until channels are added.
+    pub fn is_default_empty(&self) -> bool {
+        self.items.is_empty() && self.fallback
+    }
+}
+
+/// A resolved call candidate: the channel identity plus the concrete config
+/// for one capability, in priority order.
+#[derive(Debug, Clone)]
+pub struct ModelCandidate<T> {
+    pub channel_id: String,
+    pub channel_name: String,
+    pub config: T,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -597,6 +1003,11 @@ pub struct AppConfig {
     pub ai: AiConfig,
     pub tts: TtsConfig,
     pub capabilities: CapabilitiesConfig,
+    /// Ordered model channels; each channel may expose LLM, image, video and
+    /// speech capabilities at the same time. Empty means legacy single-config
+    /// mode (the `ai`/`tts`/`capabilities` sections above).
+    #[serde(default, skip_serializing_if = "ChannelsConfig::is_default_empty")]
+    pub channels: ChannelsConfig,
     pub video: VideoConfig,
     pub publishers: PublishersConfig,
     pub jianying: JianyingConfig,
@@ -613,6 +1024,7 @@ impl Default for AppConfig {
             ai: AiConfig::default(),
             tts: TtsConfig::default(),
             capabilities: CapabilitiesConfig::default(),
+            channels: ChannelsConfig::default(),
             video: VideoConfig::default(),
             publishers: PublishersConfig::default(),
             jianying: JianyingConfig::default(),
@@ -632,7 +1044,14 @@ impl AppConfig {
             return Ok(Self::default());
         }
         let text = fs::read_to_string(path)?;
-        let mut config: Self = toml::from_str(&text).map_err(|err| {
+        let raw: toml::Value = toml::from_str(&text).map_err(|err| {
+            FrameError::Validation(format!("配置文件 {} 无法解析：{err}", path.display()))
+        })?;
+        // A legacy file has no `[channels]` table at all. New files always
+        // write it once channels are configured (or fallback was changed), so
+        // an explicitly emptied channel list is never resurrected on load.
+        let has_channels_section = raw.get("channels").is_some();
+        let mut config: Self = raw.try_into().map_err(|err| {
             FrameError::Validation(format!("配置文件 {} 无法解析：{err}", path.display()))
         })?;
         if config.tts.provider == TtsProviderKind::Unset {
@@ -642,7 +1061,374 @@ impl AppConfig {
                 TtsProviderKind::Silence
             };
         }
+        if has_channels_section {
+            config.refresh_legacy_mirror();
+        } else {
+            config.migrate_legacy_channels();
+        }
         Ok(config)
+    }
+
+    /// Upgrade a legacy single-model workspace in memory: if no channel exists
+    /// yet, build one channel out of the legacy `[ai]`, `[tts]` and
+    /// `[capabilities.*]` sections. Nothing is written until the next save.
+    pub fn migrate_legacy_channels(&mut self) {
+        if !self.channels.items.is_empty() {
+            self.refresh_legacy_mirror();
+            return;
+        }
+        let uses_ai = self.ai.provider == AiProviderKind::OpenAi;
+        let uses_speech = matches!(
+            self.tts.provider,
+            TtsProviderKind::OpenAi | TtsProviderKind::Volc
+        );
+        let uses_image = self.capabilities.image.enabled;
+        let uses_video = self.capabilities.video.enabled;
+        if !(uses_ai || uses_speech || uses_image || uses_video) {
+            return;
+        }
+        let mut channel = ChannelConfig {
+            id: "default".into(),
+            name: "默认渠道".into(),
+            enabled: true,
+            base_url: String::new(),
+            api_key_env: String::new(),
+            timeout_secs: 120,
+            ..ChannelConfig::default()
+        };
+        if uses_ai {
+            channel.base_url = self.ai.base_url.clone();
+            channel.api_key_env = self.ai.api_key_env.clone();
+            channel.timeout_secs = self.ai.timeout_secs;
+            channel.llm = Some(ChannelConfig::llm_from_ai(&self.ai));
+        }
+        if uses_speech {
+            if channel.base_url.trim().is_empty() {
+                channel.base_url = self.tts.base_url.clone();
+                channel.api_key_env = self.tts.api_key_env.clone();
+                channel.timeout_secs = self.tts.timeout_secs;
+            }
+            channel.speech = Some(ChannelConfig::speech_from_tts(&self.tts));
+        }
+        if uses_image {
+            if channel.base_url.trim().is_empty() {
+                channel.base_url = self.capabilities.image.base_url.clone();
+                channel.api_key_env = self.capabilities.image.api_key_env.clone();
+                channel.timeout_secs = self.capabilities.image.timeout_secs;
+            }
+            channel.image = Some(ChannelConfig::image_from_config(&self.capabilities.image));
+        }
+        if uses_video {
+            if channel.base_url.trim().is_empty() {
+                channel.base_url = self.capabilities.video.base_url.clone();
+                channel.api_key_env = self.capabilities.video.api_key_env.clone();
+                channel.timeout_secs = self.capabilities.video.timeout_secs;
+            }
+            channel.video = Some(ChannelConfig::video_from_config(&self.capabilities.video));
+        }
+        self.channels.items.push(channel);
+    }
+
+    /// Re-derive the legacy single-model sections from the first channel that
+    /// declares each capability, so existing code paths and views stay valid.
+    pub fn refresh_legacy_mirror(&mut self) {
+        if self.channels.items.is_empty() {
+            return;
+        }
+        if let Some(ai) = self
+            .channels
+            .items
+            .iter()
+            .find(|channel| channel.llm.is_some())
+            .and_then(|channel| channel.ai_config(&self.ai.extra_instructions))
+        {
+            let extra = self.ai.extra_instructions.clone();
+            let provider = self.ai.provider;
+            let cli = self.ai.cli.clone();
+            self.ai = ai;
+            self.ai.extra_instructions = extra;
+            self.ai.provider = provider;
+            self.ai.cli = cli;
+        }
+        // Local speech modes (system voice / Jianying / CLI / silence) are
+        // never replaced by a channel; only channel speech modes mirror the
+        // first declared speech channel.
+        if matches!(
+            self.tts.provider,
+            TtsProviderKind::OpenAi | TtsProviderKind::Volc
+        ) {
+            if let Some(tts) = self
+                .channels
+                .items
+                .iter()
+                .find(|channel| channel.speech.is_some())
+                .and_then(|channel| channel.tts_config(&self.tts))
+            {
+                self.tts = tts;
+            }
+        }
+        if let Some(image) = self
+            .channels
+            .items
+            .iter()
+            .find(|channel| channel.image.is_some())
+            .and_then(|channel| channel.image_config())
+        {
+            self.capabilities.image = image;
+        }
+        if let Some(video) = self
+            .channels
+            .items
+            .iter()
+            .find(|channel| channel.video.is_some())
+            .and_then(|channel| channel.video_config())
+        {
+            self.capabilities.video = video;
+        }
+    }
+
+    fn first_channel_with<F>(&mut self, has: F) -> Option<&mut ChannelConfig>
+    where
+        F: Fn(&ChannelConfig) -> bool,
+    {
+        if let Some(index) = self.channels.items.iter().position(has) {
+            return self.channels.items.get_mut(index);
+        }
+        let mut channel = ChannelConfig {
+            id: format!(
+                "default-{}",
+                &uuid_like_id(self.channels.items.len() + 1)
+            ),
+            name: "默认渠道".into(),
+            enabled: true,
+            base_url: String::new(),
+            api_key_env: String::new(),
+            timeout_secs: 120,
+            ..ChannelConfig::default()
+        };
+        if self.channels.items.is_empty() {
+            channel.id = "default".into();
+        }
+        self.channels.items.push(channel);
+        self.channels.items.last_mut()
+    }
+
+    pub fn sync_legacy_ai_into_channels(&mut self) {
+        if self.ai.provider != AiProviderKind::OpenAi {
+            return;
+        }
+        let ai = self.ai.clone();
+        let Some(channel) = self.first_channel_with(|c| c.llm.is_some()) else {
+            return;
+        };
+        if channel.base_url.trim().is_empty() {
+            channel.base_url = ai.base_url.clone();
+        }
+        if channel.api_key_env.trim().is_empty() {
+            channel.api_key_env = ai.api_key_env.clone();
+        }
+        channel.llm = Some(ChannelConfig::llm_from_ai(&ai));
+    }
+
+    pub fn sync_legacy_tts_into_channels(&mut self) {
+        if !matches!(
+            self.tts.provider,
+            TtsProviderKind::OpenAi | TtsProviderKind::Volc
+        ) {
+            return;
+        }
+        let tts = self.tts.clone();
+        let Some(channel) = self.first_channel_with(|c| c.speech.is_some()) else {
+            return;
+        };
+        if channel.base_url.trim().is_empty() {
+            channel.base_url = tts.base_url.clone();
+        }
+        if channel.api_key_env.trim().is_empty() {
+            channel.api_key_env = tts.api_key_env.clone();
+        }
+        channel.speech = Some(ChannelConfig::speech_from_tts(&tts));
+    }
+
+    pub fn sync_legacy_image_into_channels(&mut self) {
+        if !self.capabilities.image.enabled
+            && !self
+                .channels
+                .items
+                .iter()
+                .any(|c| c.image.is_some())
+        {
+            return;
+        }
+        let image = self.capabilities.image.clone();
+        let Some(channel) = self.first_channel_with(|c| c.image.is_some()) else {
+            return;
+        };
+        if channel.base_url.trim().is_empty() {
+            channel.base_url = image.base_url.clone();
+        }
+        if channel.api_key_env.trim().is_empty() {
+            channel.api_key_env = image.api_key_env.clone();
+        }
+        channel.image = Some(ChannelConfig::image_from_config(&image));
+    }
+
+    pub fn sync_legacy_video_into_channels(&mut self) {
+        if !self.capabilities.video.enabled
+            && !self
+                .channels
+                .items
+                .iter()
+                .any(|c| c.video.is_some())
+        {
+            return;
+        }
+        let video = self.capabilities.video.clone();
+        let Some(channel) = self.first_channel_with(|c| c.video.is_some()) else {
+            return;
+        };
+        if channel.base_url.trim().is_empty() {
+            channel.base_url = video.base_url.clone();
+        }
+        if channel.api_key_env.trim().is_empty() {
+            channel.api_key_env = video.api_key_env.clone();
+        }
+        channel.video = Some(ChannelConfig::video_from_config(&video));
+    }
+
+    /// LLM call candidates in priority order. Non-channel modes (offline
+    /// outline / local CLI) and a workspace without any channel use the legacy
+    /// single config. Channels that expose an LLM capability take over when
+    /// the AI provider is `openai`.
+    pub fn ai_candidates(&self) -> Vec<ModelCandidate<AiConfig>> {
+        if self.ai.provider != AiProviderKind::OpenAi {
+            return vec![ModelCandidate {
+                channel_id: "local".into(),
+                channel_name: match self.ai.provider {
+                    AiProviderKind::Builtin => "内置提纲（离线）".into(),
+                    AiProviderKind::Cli => "本机写作工具".into(),
+                    AiProviderKind::OpenAi => unreachable!(),
+                },
+                config: self.ai.clone(),
+            }];
+        }
+        let declared: Vec<&ChannelConfig> = self
+            .channels
+            .items
+            .iter()
+            .filter(|c| c.llm.is_some())
+            .collect();
+        if self.channels.items.is_empty() {
+            return vec![ModelCandidate {
+                channel_id: "default".into(),
+                channel_name: "默认渠道".into(),
+                config: self.ai.clone(),
+            }];
+        }
+        declared
+            .into_iter()
+            .filter(|c| c.enabled && c.llm.as_ref().is_some_and(|cap| cap.enabled))
+            .filter_map(|c| {
+                c.ai_config(&self.ai.extra_instructions).map(|config| ModelCandidate {
+                    channel_id: c.id.clone(),
+                    channel_name: c.display_name(),
+                    config,
+                })
+            })
+            .collect()
+    }
+
+    pub fn image_candidates(&self) -> Vec<ModelCandidate<ImageModelConfig>> {
+        if self.channels.items.is_empty() {
+            return vec![ModelCandidate {
+                channel_id: "default".into(),
+                channel_name: "默认渠道".into(),
+                config: self.capabilities.image.clone(),
+            }];
+        }
+        let declared: Vec<&ChannelConfig> = self
+            .channels
+            .items
+            .iter()
+            .filter(|c| c.image.is_some())
+            .collect();
+        declared
+            .into_iter()
+            .filter(|c| c.enabled && c.image.as_ref().is_some_and(|cap| cap.enabled))
+            .filter_map(|c| {
+                c.image_config().map(|config| ModelCandidate {
+                    channel_id: c.id.clone(),
+                    channel_name: c.display_name(),
+                    config,
+                })
+            })
+            .collect()
+    }
+
+    pub fn video_candidates(&self) -> Vec<ModelCandidate<VideoModelConfig>> {
+        if self.channels.items.is_empty() {
+            return vec![ModelCandidate {
+                channel_id: "default".into(),
+                channel_name: "默认渠道".into(),
+                config: self.capabilities.video.clone(),
+            }];
+        }
+        let declared: Vec<&ChannelConfig> = self
+            .channels
+            .items
+            .iter()
+            .filter(|c| c.video.is_some())
+            .collect();
+        declared
+            .into_iter()
+            .filter(|c| c.enabled && c.video.as_ref().is_some_and(|cap| cap.enabled))
+            .filter_map(|c| {
+                c.video_config().map(|config| ModelCandidate {
+                    channel_id: c.id.clone(),
+                    channel_name: c.display_name(),
+                    config,
+                })
+            })
+            .collect()
+    }
+
+    /// Speech candidates in priority order. Non-channel speech modes (system
+    /// voice / Jianying / CLI / silence) use the legacy single config.
+    pub fn tts_candidates(&self) -> Vec<ModelCandidate<TtsConfig>> {
+        if !matches!(
+            self.tts.provider,
+            TtsProviderKind::OpenAi | TtsProviderKind::Volc
+        ) {
+            return vec![ModelCandidate {
+                channel_id: "local".into(),
+                channel_name: format!("{:?}", self.tts.provider),
+                config: self.tts.clone(),
+            }];
+        }
+        if self.channels.items.is_empty() {
+            return vec![ModelCandidate {
+                channel_id: "default".into(),
+                channel_name: "默认渠道".into(),
+                config: self.tts.clone(),
+            }];
+        }
+        let declared: Vec<&ChannelConfig> = self
+            .channels
+            .items
+            .iter()
+            .filter(|c| c.speech.is_some())
+            .collect();
+        declared
+            .into_iter()
+            .filter(|c| c.enabled && c.speech.as_ref().is_some_and(|cap| cap.enabled))
+            .filter_map(|c| {
+                c.tts_config(&self.tts).map(|config| ModelCandidate {
+                    channel_id: c.id.clone(),
+                    channel_name: c.display_name(),
+                    config,
+                })
+            })
+            .collect()
     }
 
     pub fn save(&self, path: &Path) -> Result<()> {
@@ -650,4 +1436,13 @@ impl AppConfig {
             .map_err(|err| FrameError::Validation(format!("配置无法序列化：{err}")))?;
         crate::util::atomic_write(path, text.as_bytes())
     }
+}
+
+fn uuid_like_id(seed: usize) -> String {
+    // Deterministic fallback id without pulling a uuid dependency into core.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    format!("{:x}{:x}", now, seed)
 }

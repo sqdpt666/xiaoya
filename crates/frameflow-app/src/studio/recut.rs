@@ -104,6 +104,13 @@ fn recut(t: &mut Timeline, clips: &HashMap<String, f64>, fast: bool, spoken: boo
     let mut changed = Vec::new();
     let mut shots = Vec::new();
     for s in &t.scenes {
+        // A scene with explicit direction keeps its own window: its stage
+        // objects reveal on the narration beats and a generated clip was
+        // planned for exactly this shot, so cutting it up would discard both.
+        if s.directing.as_ref().is_some_and(|d| !d.stage.is_empty() || d.shot.is_some()) {
+            shots.push(s.clone());
+            continue;
+        }
         let clip = s
             .visual_asset
             .as_ref()

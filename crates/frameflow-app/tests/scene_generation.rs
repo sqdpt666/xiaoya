@@ -19,20 +19,35 @@ struct MockState {
     creates: usize,
     polls: usize,
     downloads: usize,
+    /// Body of the most recent create request, for wire-format assertions.
+    last_body: String,
+    /// When set, every create request answers with this HTTP status.
+    reject: Option<u16>,
+    /// Address the mock listens on, used for the download URL it hands out.
+    addr: String,
 }
 
+/// A real, decodable clip. A bare `ftyp` header is not a video and must be
+/// rejected before anything is bound to a scene.
 fn minimal_mp4() -> Vec<u8> {
-    let mut bytes = vec![0u8, 0, 0, 0x18];
-    bytes.extend_from_slice(b"ftypmp42");
-    bytes.extend_from_slice(&[0, 0, 0, 0]);
-    bytes.extend_from_slice(b"mp42isom");
-    bytes.extend_from_slice(&[0u8; 32]);
-    bytes
+    let dir = std::env::temp_dir().join(format!("frameflow-gen-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("clip.mp4");
+    let status = std::process::Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=0x3366cc:s=64x96:r=12:d=0.5", "-pix_fmt", "yuv420p"])
+        .arg(&path)
+        .status()
+        .expect("ffmpeg on PATH");
+    assert!(status.success());
+    std::fs::read(&path).unwrap()
 }
 
 async fn start_mock(state: Arc<Mutex<MockState>>) -> (String, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
+    if let Ok(mut guard) = state.lock() {
+        guard.addr = addr.to_string();
+    }
     let handle = tokio::spawn(async move {
         loop {
             let Ok((mut socket, _)) = listener.accept().await else { break };
@@ -65,9 +80,42 @@ async fn start_mock(state: Arc<Mutex<MockState>>) -> (String, tokio::task::JoinH
                 let parts: Vec<&str> = first.split_whitespace().collect();
                 let method = parts.first().copied().unwrap_or("");
                 let path = parts.get(1).copied().unwrap_or("");
-                let (status, content_type, body): (&str, &str, Vec<u8>) = if method == "POST" && path == "/v1/videos" {
+                let volc_create = method == "POST" && path == "/v1/contents/generations/tasks";
+                let volc_poll = method == "GET" && path.starts_with("/v1/contents/generations/tasks/");
+                let reject = state.lock().unwrap().reject;
+                if method == "POST" && (path == "/v1/videos" || volc_create) {
+                    if let Some(code) = reject {
+                        state.lock().unwrap().creates += 1;
+                        state.lock().unwrap().last_body = request.clone();
+                        let (status, text) = match code {
+                            429 => ("429 Too Many Requests", "rate limited"),
+                            _ => ("502 Bad Gateway", "upstream error"),
+                        };
+                        let body = format!("{{\"error\":{{\"message\":\"{text}\"}}}}").into_bytes();
+                        let head = format!(
+                            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = socket.write_all(head.as_bytes()).await;
+                        let _ = socket.write_all(&body).await;
+                        let _ = socket.shutdown().await;
+                        return;
+                    }
                     state.lock().unwrap().creates += 1;
+                    state.lock().unwrap().last_body = request.clone();
+                }
+                let (status, content_type, body): (&str, &str, Vec<u8>) = if method == "POST" && path == "/v1/videos" {
                     ("200 OK", "application/json", br#"{"id":"vid-test-1"}"#.to_vec())
+                } else if volc_create {
+                    ("200 OK", "application/json", br#"{"id":"task-volc-1"}"#.to_vec())
+                } else if volc_poll {
+                    state.lock().unwrap().polls += 1;
+                    let url = format!("http://{}/v1/files/clip.mp4", state.lock().unwrap().addr);
+                    let json = format!(r#"{{"status":"succeeded","content":{{"video_url":"{url}"}}}}"#);
+                    ("200 OK", "application/json", json.into_bytes())
+                } else if path == "/v1/files/clip.mp4" {
+                    state.lock().unwrap().downloads += 1;
+                    ("200 OK", "video/mp4", minimal_mp4())
                 } else if method == "GET" && path.starts_with("/v1/videos/") && path.ends_with("/content") {
                     state.lock().unwrap().downloads += 1;
                     ("200 OK", "video/mp4", minimal_mp4())
@@ -167,7 +215,7 @@ async fn scene_video_generation_binds_asset_and_never_resubmits_after_restart() 
         .start_scene_generation(
             &project_id,
             "S01",
-            &SceneGenerateRequest { kind: "video".into(), scene_description: None, style: None, confirm_cost: false },
+            &SceneGenerateRequest { kind: "video".into(), confirm_cost: false, ..Default::default() },
         )
         .await;
     assert!(matches!(unconfirmed, Err(FrameError::Validation(_))));
@@ -180,8 +228,8 @@ async fn scene_video_generation_binds_asset_and_never_resubmits_after_restart() 
             &SceneGenerateRequest {
                 kind: "video".into(),
                 scene_description: Some("雨天的公交站台，一个人撑着蓝伞等车".into()),
-                style: None,
                 confirm_cost: true,
+                ..Default::default()
             },
         )
         .await
@@ -201,7 +249,7 @@ async fn scene_video_generation_binds_asset_and_never_resubmits_after_restart() 
         .start_scene_generation(
             &project_id,
             "S01",
-            &SceneGenerateRequest { kind: "video".into(), scene_description: None, style: None, confirm_cost: true },
+            &SceneGenerateRequest { kind: "video".into(), confirm_cost: true, ..Default::default() },
         )
         .await;
     assert!(matches!(duplicate, Err(FrameError::Conflict(_))), "duplicate click must be rejected");
@@ -327,3 +375,165 @@ async fn visual_only_edit_keeps_voice_and_narration_edit_revoices() {
     let timeline = service.load_project(&project_id).unwrap().timeline.unwrap();
     assert_eq!(timeline.scenes[0].narration, "旁白已经被改写，这句需要重新配音。");
 }
+
+/// A tiny PNG used as a keyframe image.
+fn keyframe_png() -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("frameflow-gen-key-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("first-frame.png");
+    let status = std::process::Command::new("ffmpeg")
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=0xcc5533:s=96x64", "-frames:v", "1"])
+        .arg(&path)
+        .status()
+        .expect("ffmpeg on PATH");
+    assert!(status.success());
+    path
+}
+
+async fn configure_volc(service: &Arc<StudioService>, base_url: &str, key_env: &str) {
+    service
+        .update_capability_video(&VideoModelPatch {
+            enabled: Some(true),
+            protocol: Some(VideoProtocol::VolcVideo),
+            base_url: Some(base_url.to_string()),
+            model: Some("doubao-seedance-test".into()),
+            api_key_env: Some(key_env.to_string()),
+            seconds: Some(5),
+            // The global default is portrait; a landscape project must not
+            // inherit it.
+            size: Some("720x1280".into()),
+            timeout_secs: Some(15),
+        })
+        .unwrap();
+}
+
+#[tokio::test]
+async fn shot_plan_and_keyframe_are_sent_with_native_fields_and_canvas_size() {
+    use frameflow_app::IngestAssetRequest;
+    let key_env = "XYA_TEST_SCENE_VIDEO_KEY_VOLC";
+    std::env::set_var(key_env, "test-key");
+    let state = Arc::new(Mutex::new(MockState::default()));
+    let (base_url, _server) = start_mock(Arc::clone(&state)).await;
+    let dir = tempfile::tempdir().unwrap();
+    let service = Arc::new(StudioService::open(dir.path()).unwrap());
+    let png = keyframe_png();
+    let frame = service
+        .ingest_asset(IngestAssetRequest {
+            path: png,
+            name: Some("首帧".into()),
+            kind: None,
+            tags: Vec::new(),
+            license: None,
+            source_url: None,
+            scope: None,
+            scope_ids: None,
+        })
+        .unwrap()
+        .asset;
+    assert_eq!(frame.kind, frameflow_core::models::AssetKind::Image);
+
+    let mut script = tiny_script();
+    script.scenes[0].directing = Some(serde_json::from_value(json!({
+        "speaker": "presenter",
+        "shot": {
+            "shot_size": "close_up",
+            "camera": "push_in",
+            "lens": "85mm 长焦浅景深",
+            "lighting": "室内暖白炽灯",
+            "action_beats": ["黑笔落在纸上写字", "纸张被风吹起"],
+            "end_state": "画面被墙完全遮挡",
+            "seed": 7
+        }
+    }))
+    .unwrap());
+    let request: CreateProjectRequest = serde_json::from_value(json!({
+        "topic": "镜头契约测试",
+        "script": script,
+        "target_account_ids": [],
+        "width": 1280,
+        "height": 720,
+    }))
+    .unwrap();
+    let project = service.create_project(request).await.unwrap();
+    configure_volc(&service, &base_url, key_env).await;
+
+    let job = service
+        .start_scene_generation(
+            &project.id,
+            "S01",
+            &SceneGenerateRequest {
+                kind: "video".into(),
+                confirm_cost: true,
+                first_frame_asset_id: Some(frame.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(job.params["size"], "1280x720", "landscape canvas must request a landscape size");
+    let done = wait_job(&service, &job.id, Duration::from_secs(30)).await;
+    assert_eq!(done.status, "succeeded", "job error: {:?}", done.error);
+    assert_eq!(done.params["bind_status"], "bound");
+    assert_eq!(done.params["probe"]["width"], 64);
+    assert_eq!(done.params["probe"]["height"], 96);
+
+    let body: serde_json::Value = serde_json::from_str(
+        state.lock().unwrap().last_body.split("\r\n\r\n").nth(1).unwrap_or("{}"),
+    )
+    .unwrap();
+    let content = body["content"].as_array().unwrap();
+    assert_eq!(content[0]["type"], "image_url", "the keyframe leads the content array");
+    assert_eq!(content[0]["role"], "first_frame");
+    assert!(content[0]["image_url"]["url"].as_str().unwrap().starts_with("data:image/png;base64,"));
+    let text = content.last().unwrap()["text"].as_str().unwrap();
+    assert!(text.contains("景别为特写"), "{text}");
+    assert!(text.contains("镜头缓慢向前推进"), "{text}");
+    assert!(text.contains("黑笔落在纸上写字"), "{text}");
+    assert!(text.contains("最后一帧的画面状态"), "{text}");
+    assert!(!text.contains("镜头运动克制"), "a planned camera move must not be overridden: {text}");
+    assert_eq!(body["ratio"], "adaptive", "ratio follows the first frame");
+    assert_eq!(body["watermark"], false);
+    assert_eq!(body["seed"], 7);
+    let duration = body["duration"].as_u64().unwrap();
+    assert!(
+        text.contains(&format!("约 {duration} 秒")),
+        "the prompt states the seconds the provider renders ({duration}): {text}"
+    );
+    assert_eq!(state.lock().unwrap().last_body.contains("\"prompt_optimizer\""), false);
+    assert_eq!(state.lock().unwrap().creates, 1);
+}
+
+#[tokio::test]
+async fn ambiguous_create_failures_never_resubmit_and_clear_refusals_can_be_retried() {
+    let key_env = "XYA_TEST_SCENE_VIDEO_KEY_AMBIG";
+    std::env::set_var(key_env, "test-key");
+    for (code, expected) in [(502u16, "outcome_unknown"), (429u16, "failed")] {
+        let state = Arc::new(Mutex::new(MockState::default()));
+        {
+            let mut guard = state.lock().unwrap();
+            guard.reject = Some(code);
+        }
+        let (base_url, _server) = start_mock(Arc::clone(&state)).await;
+        let dir = tempfile::tempdir().unwrap();
+        let service = StudioService::open(dir.path()).unwrap();
+        let service = Arc::new(service);
+        let id = new_project(&service, 360, 640).await;
+        configure_video(&service, &base_url, key_env).await;
+        let job = service
+            .start_scene_generation(
+                &id,
+                "S01",
+                &SceneGenerateRequest { kind: "video".into(), confirm_cost: true, ..Default::default() },
+            )
+            .await
+            .unwrap();
+        let done = wait_job(&service, &job.id, Duration::from_secs(30)).await;
+        assert_eq!(done.status, expected, "HTTP {code}: {:?}", done.error);
+        assert!(done.remote_id.is_none());
+        assert_eq!(state.lock().unwrap().creates, 1, "HTTP {code} must not cause a second paid create");
+        // Neither state may be resumed into another create request.
+        assert!(service.resume_generation_job(&job.id).await.is_err());
+        assert_eq!(state.lock().unwrap().creates, 1);
+    }
+}
+

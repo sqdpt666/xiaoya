@@ -87,3 +87,46 @@
 ```
 
 发布策略默认要求成片 8–180 秒；上面这个短示例的 3 个分镜在默认配音下可能不足 8 秒，需要增加分镜或调整 `[policy].min_video_secs`。
+
+## 章节与导演标注（可选）
+
+以下字段都可以省略。不使用它们时，脚本、配音缓存与成片和以前完全一致。
+
+- `chapters`（脚本顶层）：章节列表，每项 `{ "id": "c1", "title": "章节名" }`，最多 8 个。成片顶部会显示章节进度。
+- 每个分镜可带 `directing` 对象：
+  - `speaker`：`presenter`（主讲，默认）或 `buddy`（提问角色）。`buddy` 的分镜由提问角色讲述，可单独配置音色（`tts.partner_voice`）。
+  - `chapter`：本幕所属的章节 `id`，必须在 `chapters` 中定义。
+  - `stage`：2–8 个由程序绘制的讲解元素，按口播进度逐个出现。每项包含 `kind`、`text`、`x`、`y`、`w`、`show_at`，以及可选的 `hide_at`。
+    - `kind`：`card` `chip` `app` `label` `arrow` `check` `gauge` `stack` `blob` `monitor`
+    - `text` 中的 `*词语*` 会用强调色显示；这些文字原样出现在画面上，必须与旁白一致。
+    - `x`、`y` 是元素在舞台区域中的位置（0–1），`w` 是宽度占比；`show_at`、`hide_at` 是它在整幕中的出现与消失时机（0–1）。
+  - `shot`：为这一幕生成视频时的镜头约定：`shot_size`、`camera`、`lens`、`lighting`、`action_beats`、`end_state`、`seed`。
+    - `shot_size`：`wide` `medium_wide` `medium` `medium_close` `close_up` `extreme_close` `insert` `over_shoulder`
+    - `camera`：`static` `pan` `tilt` `push_in` `pull_out` `tracking` `orbit` `crane` `rise` `drop` `handheld`
+    - 带镜头约定的分镜在生成视频时不会被快剪拆开。
+
+```json
+{
+  "chapters": [{"id": "c1", "title": "为什么省事"}],
+  "scenes": [
+    {
+      "headline": "只做一次", "narration": "十个软件各接一次要适配一百次，用同一种接口只做一次。",
+      "visual_kind": "diagram", "visual_points": ["一百次", "只做一次"],
+      "directing": {
+        "speaker": "presenter", "chapter": "c1",
+        "stage": [
+          {"kind": "label", "text": "Agent", "x": 0, "y": 0, "w": 0.5, "show_at": 0},
+          {"kind": "chip", "text": "*只做一次*", "x": 0.26, "y": 0.34, "w": 0.5, "show_at": 0.5}
+        ]
+      }
+    },
+    {
+      "headline": "那为什么要统一？", "narration": "那为什么非得是统一接口呢？",
+      "visual_kind": "hook", "visual_points": ["为什么统一"],
+      "directing": {"speaker": "buddy", "chapter": "c1", "stage": []}
+    }
+  ]
+}
+```
+
+生成视频时，还可以在请求里指定 `first_frame_asset_id` 与 `last_frame_asset_id`（素材库中的图片），让片段从指定画面开始、在指定画面结束。

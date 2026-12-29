@@ -6,7 +6,7 @@
 //! 本 crate 不依赖 axum 或任何 HTTP 类型。
 
 use frameflow_app::{
-    AddAccountRequest, AiProbeRequest, CreateProjectRequest, IngestAssetRequest, InterestCardActionRequest,
+    AddAccountRequest, AiProbeRequest, ChannelsUpdateRequest, CreateProjectRequest, IngestAssetRequest, InterestCardActionRequest,
     GenerateMediaRequest, ImageModelPatch, KnowledgeSearchRequest, KnowledgeWriteRequest,
     McpToolPatch, ResearchTrendRequest, SceneGenerateRequest, SettingsPatch, StrategyRunRequest, StudioService,
     TikhubQueryRequest, UpdateAssetScopeRequest, VideoModelPatch,
@@ -169,6 +169,19 @@ struct HumanReviewBody {
 struct TeamAction {
     revision: String,
     step: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct TeamBindBody {
+    team_id: String,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct TeamOrchestrateBody {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    revision: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -427,6 +440,15 @@ pub async fn dispatch(
             Ok(BridgeOutput::Json(service.repair_check(b.id.trim()).await?))
         }
         ("GET", ["api", "settings"]) => ok_json(json!(service.settings_view())),
+        ("GET", ["api", "channels"]) => ok_json(json!(service.channels_view())),
+        ("PUT", ["api", "channels"]) => {
+            let request: ChannelsUpdateRequest = parse_body(body)?;
+            ok_json(json!(service.update_channels(&request)?))
+        }
+        ("POST", ["api", "channels", "test"]) => {
+            let draft: frameflow_core::config::ChannelConfig = parse_body(body)?;
+            ok_json(json!(service.test_channel(&draft).await))
+        }
         ("GET", ["api", "capabilities"]) => ok_json(json!(service.capabilities_view())),
         ("PUT", ["api", "capabilities", "image"]) => {
             let patch: ImageModelPatch = parse_body(body)?;
@@ -762,10 +784,13 @@ pub async fn dispatch(
             let id: &str = id;
             let project = service.load_project(id)?;
             let publications = service.list_publications(Some(id))?;
+            let workflow = service.content_workflow(ContentKind::Video, id)?;
             let policy = service.config().policy;
             ok_json(json!({
                 "project": project,
                 "publications": publications,
+                // 统一五步流程与小步骤：工作台直接用它画流程条和 3.1–3.6 子步骤。
+                "workflow": workflow,
                 "layout": frameflow_core::layout::assess(&project),
                 "revision": project.content_revision()?,
                 "policy": {
@@ -856,6 +881,45 @@ pub async fn dispatch(
                     .advance_team_checked(id, Some((&action.revision, &action.step)))
                     .await?,
             )
+        }
+        // ---- 智能体团队 / 声明式编排（OCCA 风格） ----------------------------------------
+        ("GET", ["api", "teams"]) => ok_json(service.agent_teams_view()?),
+        ("POST", ["api", "teams"]) => {
+            let team = service.save_agent_team(body.unwrap_or(Value::Null))?;
+            ok_json(json!({"team": team, "teams": service.agent_teams_view()?["teams"]}))
+        }
+        ("DELETE", ["api", "teams", id]) => {
+            let id: &str = id;
+            service.delete_agent_team(id)?;
+            ok_json(json!({"deleted": id, "teams": service.agent_teams_view()?["teams"]}))
+        }
+        ("GET", ["api", "agents", "overview"]) => ok_json(service.agents_overview()?),
+        ("POST", ["api", "projects", id, "team", "bind"]) => {
+            let id: &str = id;
+            let action: TeamBindBody = parse_body(body)?;
+            ok_json(service.bind_project_team(id, &action.team_id)?)
+        }
+        ("POST", ["api", "projects", id, "team", "orchestrate"]) => {
+            let id: &str = id;
+            let action: TeamOrchestrateBody = parse_body(body)?;
+            let mode = action.mode.as_deref().unwrap_or("auto");
+            let run = service.prepare_team_run(id, mode, action.revision.as_deref())?;
+            // Return immediately; the UI watches the transient `activity` and
+            // the persisted run steps instead of blocking on provider I/O.
+            let worker = service.clone();
+            let project_id = id.to_string();
+            let run_id = run.id.clone();
+            let run_mode = mode.to_string();
+            tokio::spawn(async move {
+                if let Err(err) = worker.execute_team_run(&project_id, &run_id, &run_mode).await {
+                    tracing::warn!(code = err.code(), "智能体编排未完成");
+                }
+            });
+            ok_json(json!({"run": run, "activity": service.team_activity(id)}))
+        }
+        ("POST", ["api", "projects", id, "team", "cancel"]) => {
+            let id: &str = id;
+            ok_json(json!({"activity": service.cancel_team_run(id)?}))
         }
         ("GET", ["api", "projects", id, "files", kind]) => {
             let id: &str = id;
@@ -1522,6 +1586,49 @@ fn content_routes_expose_the_same_five_stage_pipeline_for_every_kind() {
     assert!(
         matches!(denied, FrameError::PermissionDenied(_)),
         "{denied}"
+    );
+
+    // 视频工作台读取项目详情时一并拿到五步流程与小步骤（3.1 台本制作 … 3.6 成片）。
+    let created = runtime
+        .block_on(dispatch(
+            &service,
+            "POST",
+            "/api/projects",
+            Some(json!({
+                "topic": "桥接小步骤测试",
+                "slug": "bridge-substeps",
+                "target_account_ids": []
+            })),
+            None,
+        ))
+        .unwrap();
+    let BridgeOutput::Json(created) = created else {
+        panic!("expected JSON")
+    };
+    assert_eq!(created["project"]["id"], "bridge-substeps");
+    let detail = runtime
+        .block_on(dispatch(
+            &service,
+            "GET",
+            "/api/projects/bridge-substeps",
+            None,
+            None,
+        ))
+        .unwrap();
+    let BridgeOutput::Json(detail) = detail else {
+        panic!("expected JSON")
+    };
+    let production = detail["workflow"]["stages"][2]["substeps"]
+        .as_array()
+        .unwrap();
+    assert_eq!(production.len(), 6);
+    assert_eq!(production[0]["code"], "3.1");
+    assert_eq!(production[0]["label"], "台本制作");
+    assert_eq!(production[5]["code"], "3.6");
+    assert_eq!(production[5]["label"], "成片");
+    assert_eq!(
+        detail["workflow"]["project"]["current_substep"],
+        "3.1 台本制作"
     );
     let _ = std::fs::remove_dir_all(&workspace);
 }

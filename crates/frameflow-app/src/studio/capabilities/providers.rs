@@ -17,6 +17,9 @@ fn blank_generated() -> GeneratedMediaResult {
         asset: None,
         remote_id: None,
         elapsed_ms: 0,
+        channel_id: None,
+        channel_name: None,
+        fallback_used: false,
     }
 }
 

@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::types::{IngestAssetRequest, SceneGenerateRequest};
-use frameflow_core::config::VideoModelConfig;
+use frameflow_core::config::{AppConfig, ImageModelConfig, ImageProtocol, VideoModelConfig};
 use frameflow_core::models::{AssetScope, GenerationJob};
 use std::sync::Arc;
 use std::time::{Duration as StdDuration, Instant};
@@ -30,6 +30,145 @@ fn protocol_key<T: serde::Serialize>(protocol: &T) -> String {
 
 fn touch(job: &mut GenerationJob) {
     job.updated_at = now_rfc3339();
+}
+
+/// Rebuild the ordered image candidate chain snapshotted when the job was
+/// created. Jobs created before channels existed fall back to the single
+/// config stored in their params.
+fn image_job_candidates(job: &GenerationJob, cfg: &AppConfig) -> Vec<(String, String, ImageModelConfig)> {
+    if let Some(list) = job.params.get("candidates").and_then(Value::as_array) {
+        let mut out = Vec::new();
+        for (index, item) in list.iter().enumerate() {
+            let Some(protocol) = item
+                .get("protocol")
+                .cloned()
+                .and_then(|value| serde_json::from_value::<ImageProtocol>(value).ok())
+            else {
+                continue;
+            };
+            let mut image = ImageModelConfig::default();
+            image.enabled = true;
+            image.protocol = protocol;
+            image.model = item.get("model").and_then(Value::as_str).unwrap_or("").to_string();
+            image.size = item.get("size").and_then(Value::as_str).unwrap_or("1024x1024").to_string();
+            image.base_url = item.get("base_url").and_then(Value::as_str).unwrap_or("").to_string();
+            image.api_key_env = item.get("api_key_env").and_then(Value::as_str).unwrap_or("").to_string();
+            image.timeout_secs = item.get("timeout_secs").and_then(Value::as_u64).unwrap_or(180);
+            out.push((
+                item.get("channel_id").and_then(Value::as_str).unwrap_or("default").to_string(),
+                item.get("channel_name")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("渠道 {}", index + 1)),
+                image,
+            ));
+        }
+        return out;
+    }
+    let mut image = cfg.capabilities.image.clone();
+    if let Some(size) = job.params.get("size").and_then(Value::as_str) {
+        image.size = size.to_string();
+    }
+    if let Some(base) = job.params.get("base_url").and_then(Value::as_str) {
+        image.base_url = base.to_string();
+    }
+    if let Some(env) = job.params.get("api_key_env").and_then(Value::as_str) {
+        image.api_key_env = env.to_string();
+    }
+    if let Some(timeout) = job.params.get("timeout_secs").and_then(Value::as_u64) {
+        image.timeout_secs = timeout;
+    }
+    if let Ok(protocol) = serde_json::from_value::<ImageProtocol>(Value::String(job.protocol.clone())) {
+        image.protocol = protocol;
+    }
+    if !job.model.is_empty() {
+        image.model = job.model.clone();
+    }
+    vec![("default".into(), "默认渠道".into(), image)]
+}
+
+/// Rebuild the ordered video candidate chain snapshotted at job creation:
+/// (channel id, channel name, config, size, seconds).
+fn video_job_candidates(
+    job: &GenerationJob,
+    cfg: &AppConfig,
+) -> Vec<(String, String, VideoModelConfig, String, u32)> {
+    if let Some(list) = job.params.get("candidates").and_then(Value::as_array) {
+        let mut out = Vec::new();
+        for (index, item) in list.iter().enumerate() {
+            let Some(protocol) = item
+                .get("protocol")
+                .and_then(Value::as_str)
+                .and_then(job_providers::parse_video_protocol)
+            else {
+                continue;
+            };
+            let mut video = VideoModelConfig::default();
+            video.enabled = true;
+            video.protocol = protocol;
+            video.model = item.get("model").and_then(Value::as_str).unwrap_or("").to_string();
+            video.size = item.get("size").and_then(Value::as_str).unwrap_or("720x1280").to_string();
+            video.seconds = item.get("seconds").and_then(Value::as_u64).unwrap_or(4) as u32;
+            video.base_url = item.get("base_url").and_then(Value::as_str).unwrap_or("").to_string();
+            video.api_key_env = item.get("api_key_env").and_then(Value::as_str).unwrap_or("").to_string();
+            video.timeout_secs = item.get("timeout_secs").and_then(Value::as_u64).unwrap_or(600);
+            out.push((
+                item.get("channel_id").and_then(Value::as_str).unwrap_or("default").to_string(),
+                item.get("channel_name")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("渠道 {}", index + 1)),
+                video,
+                item.get("size").and_then(Value::as_str).unwrap_or("720x1280").to_string(),
+                item.get("seconds").and_then(Value::as_u64).unwrap_or(4) as u32,
+            ));
+        }
+        return out;
+    }
+    let Some(protocol) = job_providers::parse_video_protocol(&job.protocol) else {
+        return Vec::new();
+    };
+    let mut video = cfg.capabilities.video.clone();
+    video.protocol = protocol;
+    video.model = job.model.clone();
+    if let Some(base) = job.params.get("base_url").and_then(Value::as_str) {
+        video.base_url = base.to_string();
+    }
+    if let Some(env) = job.params.get("api_key_env").and_then(Value::as_str) {
+        video.api_key_env = env.to_string();
+    }
+    if let Some(timeout) = job.params.get("timeout_secs").and_then(Value::as_u64) {
+        video.timeout_secs = timeout;
+    }
+    let size = job.params.get("size").and_then(Value::as_str).unwrap_or("720x1280").to_string();
+    let seconds = job.params.get("seconds").and_then(Value::as_u64).unwrap_or(4) as u32;
+    vec![("default".into(), "默认渠道".into(), video, size, seconds)]
+}
+
+/// Provider data of an already-submitted video job, used to keep polling the
+/// same channel after an app restart.
+fn persisted_video_config(job: &GenerationJob, base: &VideoModelConfig) -> Option<VideoModelConfig> {
+    let protocol = job_providers::parse_video_protocol(&job.protocol)?;
+    let mut video = base.clone();
+    video.enabled = true;
+    video.protocol = protocol;
+    video.model = job.model.clone();
+    if let Some(base) = job.params.get("base_url").and_then(Value::as_str) {
+        video.base_url = base.to_string();
+    }
+    if let Some(env) = job.params.get("api_key_env").and_then(Value::as_str) {
+        video.api_key_env = env.to_string();
+    }
+    if let Some(timeout) = job.params.get("timeout_secs").and_then(Value::as_u64) {
+        video.timeout_secs = timeout;
+    }
+    if let Some(size) = job.params.get("size").and_then(Value::as_str) {
+        video.size = size.to_string();
+    }
+    if let Some(seconds) = job.params.get("seconds").and_then(Value::as_u64) {
+        video.seconds = seconds as u32;
+    }
+    Some(video)
 }
 
 /// Validate, build the prompt, adapt provider parameters and persist a job in
@@ -91,67 +230,184 @@ fn prepare_scene_generation(
     }
     let scene_secs = scene_prompt::estimate_scene_secs(&project, &scene);
     let (protocol, model, prompt, params) = if kind == "image" {
-        let image = cfg.capabilities.image.clone();
-        if !image.enabled {
-            return Err(FrameError::Capability(
-                "尚未启用生图模型。请先到「能力接入」配置并启用，再回来为这一幕生成画面。".into(),
-            ));
-        }
-        if image.model.trim().is_empty() || !valid_http_url(&image.base_url) || !valid_env_name(&image.api_key_env) {
-            return Err(FrameError::Capability(
-                "生图模型配置不完整（服务地址、模型名、密钥环境变量名）。请先到「能力接入」修正。".into(),
-            ));
-        }
-        if provider_key(&image.api_key_env).is_none() {
-            return Err(FrameError::Capability(format!(
-                "未检测到环境变量 {}，未发起生成。设置密钥后再试。",
-                image.api_key_env
-            )));
-        }
-        let size = scene_prompt::adapt_image_size(image.protocol, project.style.width, project.style.height);
+        let candidates = cfg.image_candidates();
         let prompt = scene_prompt::build_scene_visual_prompt(&project, &scene, "image", style, description, scene_secs);
-        let params = json!({
-            "size": size,
-            "base_url": image.base_url.trim().trim_end_matches('/'),
-            "api_key_env": image.api_key_env.trim(),
-            "timeout_secs": image.timeout_secs,
-        });
-        (protocol_key(&image.protocol), image.model.trim().to_string(), prompt, params)
-    } else {
-        let video = cfg.capabilities.video.clone();
-        if !video.enabled {
-            return Err(FrameError::Capability(
-                "尚未启用视频模型。请先到「能力接入」配置并启用，再回来为这一幕生成画面。".into(),
-            ));
+        let mut chain = Vec::new();
+        let mut any_key = false;
+        for candidate in &candidates {
+            let image = &candidate.config;
+            if !image.enabled
+                || image.model.trim().is_empty()
+                || !valid_http_url(&image.base_url)
+                || !valid_env_name(&image.api_key_env)
+            {
+                continue;
+            }
+            any_key |= provider_key(&image.api_key_env).is_some();
+            let size = scene_prompt::adapt_image_size(image.protocol, project.style.width, project.style.height);
+            chain.push(json!({
+                "channel_id": candidate.channel_id,
+                "channel_name": candidate.channel_name,
+                "protocol": protocol_key(&image.protocol),
+                "model": image.model.trim(),
+                "size": size,
+                "base_url": image.base_url.trim().trim_end_matches('/'),
+                "api_key_env": image.api_key_env.trim(),
+                "timeout_secs": image.timeout_secs,
+            }));
         }
-        if video.model.trim().is_empty() || !valid_http_url(&video.base_url) || !valid_env_name(&video.api_key_env) {
+        let Some(first) = chain.first() else {
             return Err(FrameError::Capability(
-                "视频模型配置不完整（服务地址、模型名、密钥环境变量名）。请先到「能力接入」修正。".into(),
+                "没有可用的生图渠道。请先到「设置 → 模型渠道」启用一个生图能力，并填写完整的服务地址、模型名与密钥环境变量。".into(),
             ));
-        }
-        if provider_key(&video.api_key_env).is_none() {
+        };
+        if !any_key {
             return Err(FrameError::Capability(format!(
-                "未检测到环境变量 {}，未发起生成。设置密钥后再试。",
-                video.api_key_env
+                "未检测到可用的生图密钥（例如 {}），未发起生成。请到「设置 → 模型渠道」配置密钥后再试。",
+                first["api_key_env"].as_str().unwrap_or("OPENAI_API_KEY")
             )));
         }
-        let (size, seconds) = scene_prompt::adapt_video_params(
-            video.protocol,
-            project.style.width,
-            project.style.height,
-            scene_secs,
-            &video.size,
-            video.seconds,
-        );
-        let prompt = scene_prompt::build_scene_visual_prompt(&project, &scene, "video", style, description, scene_secs);
         let params = json!({
-            "size": size,
-            "seconds": seconds,
-            "base_url": video.base_url.trim().trim_end_matches('/'),
-            "api_key_env": video.api_key_env.trim(),
-            "timeout_secs": video.timeout_secs,
+            "size": first["size"],
+            "base_url": first["base_url"],
+            "api_key_env": first["api_key_env"],
+            "timeout_secs": first["timeout_secs"],
+            "candidates": chain,
         });
-        (protocol_key(&video.protocol), video.model.trim().to_string(), prompt, params)
+        (
+            first["protocol"].as_str().unwrap_or("openai_images").to_string(),
+            first["model"].as_str().unwrap_or("").to_string(),
+            prompt,
+            params,
+        )
+    } else {
+        let candidates = cfg.video_candidates();
+        let usable = |video: &VideoModelConfig| {
+            video.enabled
+                && !video.model.trim().is_empty()
+                && valid_http_url(&video.base_url)
+                && valid_env_name(&video.api_key_env)
+        };
+        let planned_seconds = candidates
+            .iter()
+            .map(|candidate| &candidate.config)
+            .filter(|video| usable(video))
+            .map(|video| {
+                scene_prompt::adapt_video_params(
+                    video.protocol,
+                    project.style.width,
+                    project.style.height,
+                    scene_secs,
+                    &video.size,
+                    video.seconds,
+                )
+                .1
+            })
+            .min();
+        let prompt = scene_prompt::build_scene_video_prompt(
+            &project,
+            &scene,
+            style,
+            description,
+            planned_seconds.unwrap_or_else(|| (scene_secs.ceil().max(2.0)) as u32),
+        );
+        // Keyframes and the shot plan travel with the job so a restart never
+        // has to rebuild them from a possibly edited scene.
+        for (_slot, request_id) in [
+            ("first_frame_asset_id", &request.first_frame_asset_id),
+            ("last_frame_asset_id", &request.last_frame_asset_id),
+        ] {
+            if let Some(id) = request_id {
+                let asset = service
+                    .store
+                    .get_asset(id)?
+                    .ok_or_else(|| FrameError::NotFound(format!("首帧/尾帧素材 `{id}` 不存在。")))?;
+                if asset.kind != AssetKind::Image {
+                    return Err(FrameError::Validation(format!(
+                        "首帧/尾帧必须是图片素材，`{id}` 是{}。",
+                        asset.kind.label()
+                    )));
+                }
+                if !frame_scope_allows(service, &asset, &project) {
+                    return Err(FrameError::Conflict(format!(
+                        "首帧/尾帧素材「{}」的适用范围不包含当前项目。",
+                        asset.name
+                    )));
+                }
+            }
+        }
+        let shot_plan = scene.directing.as_ref().and_then(|d| d.shot.as_ref());
+        let precise_prompt = shot_plan.is_some()
+            || request.first_frame_asset_id.is_some()
+            || request.last_frame_asset_id.is_some();
+        let mut chain = Vec::new();
+        let mut any_key = false;
+        for candidate in &candidates {
+            let video = &candidate.config;
+            if !video.enabled
+                || video.model.trim().is_empty()
+                || !valid_http_url(&video.base_url)
+                || !valid_env_name(&video.api_key_env)
+            {
+                continue;
+            }
+            any_key |= provider_key(&video.api_key_env).is_some();
+            let (size, seconds) = scene_prompt::adapt_video_params(
+                video.protocol,
+                project.style.width,
+                project.style.height,
+                scene_secs,
+                &video.size,
+                video.seconds,
+            );
+            chain.push(json!({
+                "channel_id": candidate.channel_id,
+                "channel_name": candidate.channel_name,
+                "protocol": protocol_key(&video.protocol),
+                "model": video.model.trim(),
+                "size": size,
+                "seconds": seconds,
+                "base_url": video.base_url.trim().trim_end_matches('/'),
+                "api_key_env": video.api_key_env.trim(),
+                "timeout_secs": video.timeout_secs,
+            }));
+        }
+        let Some(first) = chain.first() else {
+            return Err(FrameError::Capability(
+                "没有可用的生视频渠道。请先到「设置 → 模型渠道」启用一个生视频能力，并填写完整的服务地址、模型名与密钥环境变量。".into(),
+            ));
+        };
+        if !any_key {
+            return Err(FrameError::Capability(format!(
+                "未检测到可用的生视频密钥（例如 {}），未发起生成。请到「设置 → 模型渠道」配置密钥后再试。",
+                first["api_key_env"].as_str().unwrap_or("OPENAI_API_KEY")
+            )));
+        }
+        let mut params = json!({
+            "size": first["size"],
+            "seconds": first["seconds"],
+            "base_url": first["base_url"],
+            "api_key_env": first["api_key_env"],
+            "timeout_secs": first["timeout_secs"],
+            "candidates": chain,
+            "precise_prompt": precise_prompt,
+            "seed": shot_plan.and_then(|shot| shot.seed),
+            "first_frame_asset_id": request.first_frame_asset_id,
+            "last_frame_asset_id": request.last_frame_asset_id,
+            // Narrow binding guard: the result may still be bound while other
+            // scenes, QA or review state change, but not after this scene's
+            // narration or picture binding was edited.
+            "bind_guard": {"narration": scene.narration.trim(), "visual_asset": scene.visual_asset},
+        });
+        if let Some(seed) = shot_plan.and_then(|shot| shot.seed) {
+            params["seed"] = json!(seed);
+        }
+        (
+            first["protocol"].as_str().unwrap_or("openai_videos").to_string(),
+            first["model"].as_str().unwrap_or("").to_string(),
+            prompt,
+            params,
+        )
     };
     let now = now_rfc3339();
     let job = GenerationJob {
@@ -233,7 +489,24 @@ impl StudioService {
                     "这个任务没有可继续查询的远端任务 id，请重新点击生成。".into(),
                 ))
             }
+            "prepared" => {
+                return Err(FrameError::Conflict(
+                    "这个任务还没有发起，请稍候或重新点击生成。".into(),
+                ))
+            }
+            "submitting" if job.remote_id.is_none() => {
+                return Err(FrameError::Conflict(
+                    "上一次提交没有收到服务商确认，为避免重复计费不会重提；请先到服务商控制台核对。".into(),
+                ))
+            }
             _ => {}
+        }
+        let mut job = job;
+        if job.remote_id.is_some() && matches!(job.status.as_str(), "timeout" | "failed" | "cancelled") {
+            job.status = "submitted".into();
+            job.error = None;
+            touch(&mut job);
+            self.store.upsert_generation_job(&job)?;
         }
         let worker = Arc::clone(self);
         let id = job_id.to_string();
@@ -365,79 +638,254 @@ impl StudioService {
         if job.status != "prepared" {
             return Ok(());
         }
-        let mut cfg = self.cfg().capabilities.image;
-        if let Some(size) = job.params.get("size").and_then(Value::as_str) {
-            cfg.size = size.to_string();
-        }
-        if let Some(base) = job.params.get("base_url").and_then(Value::as_str) {
-            cfg.base_url = base.to_string();
+        let cfg = self.cfg();
+        let fallback_enabled = cfg.channels.fallback;
+        let candidates = image_job_candidates(&job, &cfg);
+        if candidates.is_empty() {
+            job.status = "failed".into();
+            job.error = Some(
+                "没有可用的生图渠道。请到「设置 → 模型渠道」启用生图能力并填写完整配置后再试。"
+                    .into(),
+            );
+            touch(&mut job);
+            self.store.upsert_generation_job(&job)?;
+            self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+            return Ok(());
         }
         job.status = "submitting".into();
         touch(&mut job);
         self.store.upsert_generation_job(&job)?;
-        let result = self
-            .generate_image_with_config(&cfg, &GenerateMediaRequest { prompt: job.prompt.clone() })
-            .await;
-        if result.ok {
-            if let Some(asset) = result.asset {
-                let asset_id = asset.id.clone();
-                self.tag_scene_asset(&asset_id)?;
-                job.asset_id = Some(asset_id.clone());
-                job.status = "succeeded".into();
-                job.error = None;
-                touch(&mut job);
-                self.store.upsert_generation_job(&job)?;
-                self.audit_job(&job, "generation.job.succeeded", json!({"asset_id": asset_id}));
-                self.finish_bind(&job, &asset_id);
-            } else {
-                job.status = "failed".into();
-                job.error = Some("生图返回成功但没有素材信息。".into());
-                touch(&mut job);
-                self.store.upsert_generation_job(&job)?;
-                self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+        let total = candidates.len();
+        let mut attempts: Vec<String> = Vec::new();
+        for (index, (channel_id, channel_name, image_cfg)) in candidates.iter().enumerate() {
+            let has_next = index + 1 < total;
+            let result = self
+                .generate_image_with_config(
+                    image_cfg,
+                    &GenerateMediaRequest { prompt: job.prompt.clone() },
+                )
+                .await;
+            if result.ok {
+                if let Some(asset) = result.asset {
+                    let asset_id = asset.id.clone();
+                    self.tag_scene_asset(&asset_id)?;
+                    let fallback_used = !attempts.is_empty();
+                    job.asset_id = Some(asset_id.clone());
+                    job.status = "succeeded".into();
+                    job.error = None;
+                    job.protocol = protocol_key(&image_cfg.protocol);
+                    job.model = image_cfg.model.clone();
+                    job.params["size"] = json!(image_cfg.size);
+                    job.params["channel_id"] = json!(channel_id);
+                    job.params["channel_name"] = json!(channel_name);
+                    job.params["fallback_used"] = json!(fallback_used);
+                    touch(&mut job);
+                    self.store.upsert_generation_job(&job)?;
+                    self.audit_job(
+                        &job,
+                        "generation.job.succeeded",
+                        json!({
+                            "asset_id": asset_id,
+                            "channel_id": channel_id,
+                            "fallback_used": fallback_used,
+                            "attempts": attempts,
+                        }),
+                    );
+                    self.finish_bind(&job, &asset_id);
+                } else {
+                    job.status = "failed".into();
+                    job.error = Some("生图返回成功但没有素材信息。".into());
+                    touch(&mut job);
+                    self.store.upsert_generation_job(&job)?;
+                    self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+                }
+                return Ok(());
             }
-        } else {
+            let eligible = media_fallback_eligible("image", &result);
+            if fallback_enabled && eligible && has_next {
+                attempts.push(format!("{}：{}", channel_name, result.detail));
+                continue;
+            }
+            let detail = if attempts.is_empty() {
+                result.detail.clone()
+            } else {
+                format!("{}（此前已尝试：{}）", result.detail, attempts.join("；"))
+            };
             job.status = "failed".into();
-            job.error = Some(format!("{}：{}", result.status, result.detail));
+            job.error = Some(format!("{}：{}", result.status, detail));
             touch(&mut job);
             self.store.upsert_generation_job(&job)?;
-            self.audit_job(&job, "generation.job.failed", json!({"status": result.status, "detail": result.detail}));
+            self.audit_job(
+                &job,
+                "generation.job.failed",
+                json!({"status": result.status, "detail": detail, "channel_id": channel_id, "attempts": attempts}),
+            );
+            return Ok(());
         }
         Ok(())
     }
 
     async fn run_video_job(&self, mut job: GenerationJob) -> Result<()> {
-        let Some(protocol) = job_providers::parse_video_protocol(&job.protocol) else {
-            job.status = "failed".into();
-            job.error = Some(format!("未知的视频协议 `{}`。", job.protocol));
-            touch(&mut job);
-            self.store.upsert_generation_job(&job)?;
-            self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
-            return Ok(());
-        };
-        let mut cfg = self.cfg().capabilities.video;
-        cfg.protocol = protocol;
-        cfg.model = job.model.clone();
-        if let Some(value) = job.params.get("base_url").and_then(Value::as_str) {
-            cfg.base_url = value.to_string();
-        }
-        if let Some(value) = job.params.get("api_key_env").and_then(Value::as_str) {
-            cfg.api_key_env = value.to_string();
-        }
-        if let Some(value) = job.params.get("timeout_secs").and_then(Value::as_u64) {
-            cfg.timeout_secs = value;
-        }
-        let size = job
+        let base_cfg = self.cfg();
+        let fallback_enabled = base_cfg.channels.fallback;
+        // `active` is the provider that submitted (or will submit) this job.
+        // It is persisted into the job before polling so a restarted app polls
+        // the same provider, never another channel.
+        let mut active: Option<VideoModelConfig> = None;
+        let mut active_size = job
             .params
             .get("size")
             .and_then(Value::as_str)
             .unwrap_or("720x1280")
             .to_string();
-        let seconds = job
+        let mut active_seconds = job
             .params
             .get("seconds")
             .and_then(Value::as_u64)
             .unwrap_or(4) as u32;
+        if job.remote_id.is_some() {
+            // Resuming a submitted task: use only the persisted provider data.
+            let Some(cfg) = persisted_video_config(&job, &base_cfg.capabilities.video) else {
+                job.status = "failed".into();
+                job.error = Some(format!("未知的视频协议 `{}`。", job.protocol));
+                touch(&mut job);
+                self.store.upsert_generation_job(&job)?;
+                self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+                return Ok(());
+            };
+            active = Some(cfg);
+        } else {
+            if job.status != "prepared" && job.status != "submitting" {
+                return Ok(());
+            }
+            let candidates = video_job_candidates(&job, &base_cfg);
+            if candidates.is_empty() {
+                job.status = "failed".into();
+                job.error = Some(
+                    "没有可用的生视频渠道。请到「设置 → 模型渠道」启用生视频能力并填写完整配置后再试。"
+                        .into(),
+                );
+                touch(&mut job);
+                self.store.upsert_generation_job(&job)?;
+                self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+                return Ok(());
+            }
+            job.status = "submitting".into();
+            touch(&mut job);
+            self.store.upsert_generation_job(&job)?;
+            let total = candidates.len();
+            let mut attempts: Vec<String> = Vec::new();
+            for (index, (channel_id, channel_name, cfg, size, seconds)) in candidates.iter().enumerate() {
+                let has_next = index + 1 < total;
+                let Some(key) = provider_key(&cfg.api_key_env) else {
+                    let detail = format!("未检测到密钥 {}，无法提交任务", cfg.api_key_env);
+                    if fallback_enabled && has_next {
+                        attempts.push(format!("{}：{detail}", channel_name));
+                        continue;
+                    }
+                    job.status = "failed".into();
+                    job.error = Some(format!("{detail}。请到「设置 → 模型渠道」配置密钥后再试。"));
+                    touch(&mut job);
+                    self.store.upsert_generation_job(&job)?;
+                    self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone(), "attempts": attempts}));
+                    return Ok(());
+                };
+                let timeout = cfg.timeout_secs.clamp(10, 3600);
+                let client = match media_client(timeout.min(90)) {
+                    Ok(client) => client,
+                    Err((status, detail)) => {
+                        job.status = "failed".into();
+                        job.error = Some(format!("{status}：{detail}"));
+                        touch(&mut job);
+                        self.store.upsert_generation_job(&job)?;
+                        self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+                        return Ok(());
+                    }
+                };
+                let options = match self.video_submit_options(&job) {
+                    Ok(options) => options,
+                    Err((status, detail)) => {
+                        job.status = "failed".into();
+                        job.error = Some(format!("{status}：{detail}"));
+                        touch(&mut job);
+                        self.store.upsert_generation_job(&job)?;
+                        self.audit_job(&job, "generation.job.failed", json!({"detail": job.error.clone()}));
+                        return Ok(());
+                    }
+                };
+                match job_providers::submit_video(&client, cfg, &key, &job.prompt, size, *seconds, &options).await {
+                    Ok(remote_id) => {
+                        let fallback_used = !attempts.is_empty();
+                        job.remote_id = Some(remote_id.clone());
+                        job.status = "submitted".into();
+                        job.error = None;
+                        // Persist the accepting channel so resume polls the same provider.
+                        job.protocol = protocol_key(&cfg.protocol);
+                        job.model = cfg.model.clone();
+                        job.params["base_url"] = json!(cfg.base_url.trim().trim_end_matches('/'));
+                        job.params["api_key_env"] = json!(cfg.api_key_env.trim());
+                        job.params["timeout_secs"] = json!(cfg.timeout_secs);
+                        job.params["size"] = json!(size);
+                        job.params["seconds"] = json!(seconds);
+                        job.params["channel_id"] = json!(channel_id);
+                        job.params["channel_name"] = json!(channel_name);
+                        job.params["fallback_used"] = json!(fallback_used);
+                        touch(&mut job);
+                        self.store.upsert_generation_job(&job)?;
+                        self.audit_job(
+                            &job,
+                            "generation.job.submitted",
+                            json!({
+                                "remote_id": remote_id,
+                                "channel_id": channel_id,
+                                "fallback_used": fallback_used,
+                                "attempts": attempts,
+                            }),
+                        );
+                        active = Some(cfg.clone());
+                        active_size = size.clone();
+                        active_seconds = *seconds;
+                        break;
+                    }
+                    Err((status, detail)) => {
+                        // Only a clear refusal before any remote task exists can
+                        // safely move on to the next channel. Timeouts and
+                        // ambiguous connection losses are never re-submitted.
+                        let eligible = matches!(
+                            status.as_str(),
+                            "unauthorized" | "invalid_config" | "missing_key" | "rate_limited" | "insufficient_balance"
+                        ) || (status == "http_error"
+                            && detail_looks_like_refusal(&detail)
+                            && !detail_is_server_error(&detail));
+                        if fallback_enabled && eligible && has_next {
+                            attempts.push(format!("{}：{status}：{detail}", channel_name));
+                            continue;
+                        }
+                        // A clear 429 refusal created no task, so it is a
+                        // plain failure the user may retry; only a lost
+                        // response leaves the outcome unknown.
+                        let ambiguous = matches!(status.as_str(), "timeout" | "unreachable")
+                            || (status == "http_error" && detail_is_server_error(&detail));
+                        job.status = if ambiguous { "outcome_unknown".into() } else { "failed".into() };
+                        job.error = Some(if ambiguous {
+                            format!("提交结果未知（{status}）：{detail}。为避免重复计费不会自动重提，请到服务商控制台核对。")
+                        } else if attempts.is_empty() {
+                            format!("{status}：{detail}")
+                        } else {
+                            format!("{status}：{detail}（此前已尝试：{}）", attempts.join("；"))
+                        });
+                        touch(&mut job);
+                        self.store.upsert_generation_job(&job)?;
+                        self.audit_job(&job, "generation.job.failed", json!({"status": status, "detail": detail, "ambiguous": ambiguous, "attempts": attempts}));
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        let Some(cfg) = active else {
+            return Ok(());
+        };
+        let _ = (&active_size, active_seconds);
         let timeout = cfg.timeout_secs.clamp(10, 3600);
         let Some(key) = provider_key(&cfg.api_key_env) else {
             job.error = Some(format!(
@@ -467,40 +915,6 @@ impl StudioService {
                 return Ok(());
             }
         };
-        if job.remote_id.is_none() {
-            if job.status != "prepared" && job.status != "submitting" {
-                return Ok(());
-            }
-            job.status = "submitting".into();
-            touch(&mut job);
-            self.store.upsert_generation_job(&job)?;
-            match job_providers::submit_video(&client, &cfg, &key, &job.prompt, &size, seconds).await {
-                Ok(remote_id) => {
-                    job.remote_id = Some(remote_id.clone());
-                    job.status = "submitted".into();
-                    job.error = None;
-                    touch(&mut job);
-                    self.store.upsert_generation_job(&job)?;
-                    self.audit_job(&job, "generation.job.submitted", json!({"remote_id": remote_id}));
-                }
-                Err((status, detail)) => {
-                    // A timeout/unreachable on the create call is ambiguous: the
-                    // provider may have created (and may bill) a task. Never
-                    // auto-resubmit; only clear HTTP refusals are safe failures.
-                    let ambiguous = matches!(status.as_str(), "timeout" | "unreachable" | "rate_limited");
-                    job.status = if ambiguous { "outcome_unknown".into() } else { "failed".into() };
-                    job.error = Some(if ambiguous {
-                        format!("提交结果未知（{status}）：{detail}。为避免重复计费不会自动重提，请到服务商控制台核对。")
-                    } else {
-                        format!("{status}：{detail}")
-                    });
-                    touch(&mut job);
-                    self.store.upsert_generation_job(&job)?;
-                    self.audit_job(&job, "generation.job.failed", json!({"status": status, "detail": detail, "ambiguous": ambiguous}));
-                    return Ok(());
-                }
-            }
-        }
         let Some(remote_id) = job.remote_id.clone() else {
             return Ok(());
         };
@@ -587,6 +1001,11 @@ impl StudioService {
         bytes: Vec<u8>,
         remote_id: &str,
     ) -> Result<()> {
+        if let Ok(Some(latest)) = self.store.get_generation_job(&job.id) {
+            if latest.status == "cancelled" {
+                return Ok(());
+            }
+        }
         if bytes.is_empty() || bytes.len() > MAX_GENERATED_MEDIA_BYTES {
             return self.fail_video_after_download(&mut job, "下载到的视频为空或超过 192MB 上限。");
         }
@@ -600,6 +1019,21 @@ impl StudioService {
         let temp_path = folder.join(format!("video-{}.{}", uuid::Uuid::new_v4().simple(), ext));
         if let Err(err) = fs::write(&temp_path, &bytes) {
             return self.fail_video_after_download(&mut job, &format!("无法保存生成视频到工作区：{err}"));
+        }
+        // A container header alone proves nothing: accept only a clip that
+        // really decodes, and keep its measured facts with the job.
+        match self.media().probe_video(&temp_path) {
+            Ok(probe) if probe.duration_sec > 0.0 && probe.fps > 0.0 => {
+                job.params["probe"] = json!({
+                    "width": probe.width, "height": probe.height,
+                    "duration_sec": probe.duration_sec, "fps": probe.fps,
+                    "video_codec": probe.video_codec,
+                });
+            }
+            Ok(_) => return self.fail_video_after_download(&mut job, "下载到的视频没有可用的画面时长或帧率。"),
+            Err(err) => {
+                return self.fail_video_after_download(&mut job, &format!("下载到的视频无法解码（{err}）"));
+            }
         }
         let license = format!("AI 生成（模型 {}；请核对服务商条款与平台 AI 标识要求）", cfg.model.trim());
         let name = format!("AI 生视频 · {}", clean_text(&job.prompt, 20));
@@ -693,17 +1127,93 @@ impl StudioService {
     /// since the click. Otherwise the asset stays in the library and the job
     /// records why it was not bound.
     fn finish_bind(&self, job: &GenerationJob, asset_id: &str) {
-        match self.bind_scene_visual(&job.project_id, &job.scene_id, asset_id, &job.base_revision) {
-            Ok(true) => {
-                self.audit_job(job, "generation.job.bound", json!({"asset_id": asset_id}));
-            }
-            Ok(false) => {
-                self.audit_job(job, "generation.job.bind_skipped", json!({"asset_id": asset_id, "reason": "脚本已变化或分镜不存在；素材已入库，可手动选用"}));
-            }
+        let guard = job.params.get("bind_guard").and_then(|guard| {
+            Some((
+                guard.get("narration")?.as_str()?,
+                guard.get("visual_asset").and_then(Value::as_str),
+            ))
+        });
+        let (bound, reason) = match self.bind_scene_visual(
+            &job.project_id,
+            &job.scene_id,
+            asset_id,
+            &job.base_revision,
+            guard,
+        ) {
+            Ok(true) => (true, None),
+            Ok(false) => (false, Some("脚本已变化或分镜不存在；素材已入库，可手动选用")),
             Err(err) => {
                 tracing::warn!(job = %job.id, error = %err, "生成素材绑定失败");
-                self.audit_job(job, "generation.job.bind_skipped", json!({"asset_id": asset_id, "reason": err.to_string()}));
+                (false, Some("绑定失败，素材已入库，可手动选用"))
             }
+        };
+        // The job record itself says whether the result reached its scene, so
+        // callers never have to guess from a silent `succeeded`.
+        if let Ok(Some(mut current)) = self.store.get_generation_job(&job.id) {
+            current.params["bind_status"] = json!(if bound { "bound" } else { "skipped" });
+            if let Some(reason) = reason {
+                current.params["bind_reason"] = json!(reason);
+            }
+            let _ = self.store.upsert_generation_job(&current);
         }
+        self.audit_job(
+            job,
+            if bound { "generation.job.bound" } else { "generation.job.bind_skipped" },
+            json!({"asset_id": asset_id, "reason": reason}),
+        );
     }
+
+    /// Read keyframe images into data URLs and collect the plan options for a
+    /// video submission. Fails before any network call when a keyframe is
+    /// missing or unreadable.
+    fn video_submit_options(&self, job: &GenerationJob) -> std::result::Result<job_providers::VideoSubmitOptions, (String, String)> {
+        use base64::Engine as _;
+        let read = |slot: &str| -> std::result::Result<Option<String>, (String, String)> {
+            let Some(id) = job.params.get(slot).and_then(Value::as_str) else {
+                return Ok(None);
+            };
+            let asset = self
+                .store
+                .get_asset(id)
+                .map_err(|err| ("invalid_response".to_string(), format!("读取首帧/尾帧素材失败：{err}")))?
+                .ok_or_else(|| ("invalid_response".to_string(), format!("首帧/尾帧素材 `{id}` 不存在。")))?;
+            if asset.kind != AssetKind::Image {
+                return Err(("invalid_config".to_string(), format!("首帧/尾帧素材 `{id}` 不是图片。")));
+            }
+            let path = self.root.join(&asset.path);
+            let bytes = std::fs::read(&path)
+                .map_err(|err| ("invalid_response".to_string(), format!("无法读取首帧/尾帧素材：{err}")))?;
+            if bytes.is_empty() || bytes.len() > MAX_GENERATED_MEDIA_BYTES {
+                return Err(("invalid_response".to_string(), "首帧/尾帧图片为空或过大。".to_string()));
+            }
+            let mime = match std::path::Path::new(&asset.path).extension().and_then(|v| v.to_str()) {
+                Some("jpg") | Some("jpeg") => "image/jpeg",
+                Some("webp") => "image/webp",
+                _ => "image/png",
+            };
+            Ok(Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))))
+        };
+        Ok(job_providers::VideoSubmitOptions {
+            seed: job.params.get("seed").and_then(Value::as_u64),
+            first_frame: read("first_frame_asset_id")?,
+            last_frame: read("last_frame_asset_id")?,
+            negative_prompt: None,
+            precise: job.params.get("precise_prompt").and_then(Value::as_bool).unwrap_or(false),
+        })
+    }
+}
+
+fn frame_scope_allows(service: &StudioService, asset: &frameflow_core::models::Asset, project: &frameflow_core::models::Project) -> bool {
+    service
+        .store
+        .get_asset(&asset.id)
+        .ok()
+        .flatten()
+        .is_some_and(|asset| {
+            asset.scope == AssetScope::Global
+                || asset.scope == AssetScope::Projects && asset.scope_ids.iter().any(|id| *id == project.id)
+                || asset.scope == AssetScope::Accounts
+                    && !project.target_account_ids.is_empty()
+                    && project.target_account_ids.iter().all(|id| asset.scope_ids.contains(id))
+        })
 }

@@ -19,13 +19,13 @@
 | --- | --- | --- | --- | --- |
 | 1 | 热点分析与素材收集 | `research` | 立项选题 + 可用素材 / 知识库 / 参考来源统计（资料库与知识库可继续补充） | 官方 CLI 拉取到本地的工程与素材（`interest-cards/<id>`） |
 | 2 | 选题 | `topic` | 项目 `topic` / `direction` | 创作者中心的名称 / 选题 |
-| 3 | 制作 | `production` | 生成脚本 → 配音 → 画面/封面 → QA → 交付包 | 修改卡片与落地页代码 → `push` 同步 → `verify` 校验 → `dev restart` 预览 |
+| 3 | 制作 | `production` | 生成脚本 → 配音 → 画面/封面 → QA → 交付包；小步骤：3.1 台本制作 → 3.2 配音 → 3.3 分镜 → 3.4 制作 → 3.5 检查 → 3.6 成片 | 修改卡片与落地页代码 → `push` 同步 → `verify` 校验 → `dev restart` 预览 |
 | 4 | 审核 | `review` | AI 预审 + **桌面人工审核**（沿用原有硬闸门） | 当前版本 `precheck` 提交前预检；平台审核进度在发布阶段读取 |
 | 5 | 发布 | `publish` | 逐账号发布预览 → 桌面确认 → 提交（沿用幂等/未知不重试） | 确认后 `publish submit` 送平台审核；回执只代表已提交，是否上线以创作者中心为准 |
 
 阶段状态 `todo` / `current` / `done` / `blocked` 由各内容策略从**真实数据**推导，不保存一份可能漂移的副本：
 
-- 视频：`Project` 的脚本、QA、交付包、AI 预审、人工结论、发布记录（与桌面原四阶段生产线的判定一致）。
+- 视频：`Project` 的脚本、QA、交付包、AI 预审、人工结论、发布记录（与桌面原四阶段生产线的判定一致）。五个大步骤下还可拆分小步骤（`ContentStageView.substeps`）：信息采集 1.1 选题线索 / 1.2 参考来源 / 1.3 可用素材 / 1.4 适用知识，选题 2.1 选题确认 / 2.2 内容方向，制作 3.1 台本制作 / 3.2 配音 / 3.3 分镜 / 3.4 制作 / 3.5 检查 / 3.6 成片，审核 4.1 AI 预审 / 4.2 人工审核，发布 5.1 发布预览 / 5.2 逐账号提交。小步骤同样从 `script`、`timeline`、`artifacts`、`qa`、`review`、`publications` 推导；`ContentProjectSummary.current_substep` 给出当前阶段里正在进行（或需先处理）的小步骤，例如 `3.2 配音`。兴趣卡与图文暂未定义小步骤，`substeps` 为空数组。
 - 兴趣卡：本地工程内容哈希与该哈希对应的 `verify` / `precheck` / `submit` 成功记录。任何本地文件改动都会改变哈希，旧的校验、预检、提交结论自动失效；无需手工「重置」。
 
 ## 2. 策略模式
@@ -49,7 +49,7 @@ pub trait ProjectStrategy: Send + Sync {
 - `strategy_for(kind)` 的 `match` 是穷尽的：给 `ContentKind` 加变体而不实现策略会直接编译失败。
 - `StudioService::content_projects` / `content_workflow` / `content_action` 是统一入口；流程层、bridge 与 MCP 都不写 `if kind == ...`。`ContentKindInfo.stages` 由 `stage_labels()` 统一生成。
 
-桌面「项目」页现在使用 `/api/content/projects`：每张项目卡带类型、当前阶段和五步流程条；视频进入 `#/projects/<id>` 原项目工作台，兴趣卡进入 `#/interest-cards/<id>` 兴趣卡工作页。左栏「兴趣卡」是兴趣卡专用工作区（授权、创作者中心列表、拉取 / 新建、各动作回执）；统一入口是「项目」。
+桌面「项目」页现在使用 `/api/content/projects`：每张项目卡带类型、当前阶段、当前小步骤和五步流程条；视频进入 `#/projects/<id>` 原项目工作台，兴趣卡进入 `#/interest-cards/<id>` 兴趣卡工作页。视频工作台通过 `GET /api/projects/<id>` 的 `workflow` 字段展示五步流程及全部小步骤（当前阶段默认展开），进入工作台即可看到 3.1–3.6 进度。左栏「兴趣卡」是兴趣卡专用工作区（授权、创作者中心列表、拉取 / 新建、各动作回执）；统一入口是「项目」。
 
 ## 3. 安装与授权（官方 CLI）
 

@@ -1,4 +1,6 @@
-use frameflow_core::config::{AiProviderKind, ImageProtocol, ResearchSourceKind, TtsProviderKind, VideoProtocol};
+use frameflow_core::config::{
+    AiProviderKind, ChannelConfig, ImageProtocol, ResearchSourceKind, TtsProviderKind, VideoProtocol,
+};
 use frameflow_core::models::{Asset, AssetKind, AssetScope, GenerationJob, Project, Script, Stage, VisualStyle};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -271,6 +273,9 @@ pub struct AiSettingsPatch {
     pub timeout_secs: Option<u64>,
     pub temperature: Option<f32>,
     pub reasoning_effort: Option<String>,
+    /// 0 clears the override (follow the model); a positive value is tokens.
+    pub context_tokens: Option<u32>,
+    pub max_output_tokens: Option<u32>,
     pub send_temperature: Option<bool>,
     pub extra_instructions: Option<String>,
     pub cli: Option<CliSettingsPatch>,
@@ -304,6 +309,8 @@ pub struct TtsSettingsPatch {
     pub rate: Option<i32>,
     pub trailing_silence_ms: Option<u32>,
     pub min_scene_secs: Option<f32>,
+    /// Voice for scenes the asking companion narrates; `""` clears it.
+    pub partner_voice: Option<String>,
     pub cli: Option<CliSettingsPatch>,
 }
 
@@ -459,6 +466,10 @@ pub struct SceneGenerateRequest {
     pub style: Option<VisualStyle>,
     /// Must be true: the API refuses to start a paid call without it.
     pub confirm_cost: bool,
+    /// Image asset used as the first frame of the clip (image-to-video).
+    pub first_frame_asset_id: Option<String>,
+    /// Image asset the clip must end on (first/last-frame generation).
+    pub last_frame_asset_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -478,6 +489,14 @@ pub struct GeneratedMediaResult {
     /// Provider-side video job id when available (also reported on timeout/failure).
     pub remote_id: Option<String>,
     pub elapsed_ms: u64,
+    /// Channel that actually produced the result, and whether a fallback
+    /// channel was used after the primary channel failed.
+    #[serde(default)]
+    pub channel_id: Option<String>,
+    #[serde(default)]
+    pub channel_name: Option<String>,
+    #[serde(default)]
+    pub fallback_used: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -557,9 +576,89 @@ pub struct AiSettingsView {
     pub timeout_secs: u64,
     pub temperature: f32,
     pub reasoning_effort: Option<String>,
+    pub context_tokens: Option<u32>,
+    pub max_output_tokens: Option<u32>,
     pub send_temperature: bool,
     pub extra_instructions: String,
     pub cli: CliSettingsView,
+}
+
+/// Readiness of one capability declared by a channel.
+#[derive(Debug, Clone, Serialize)]
+pub struct ChannelCapabilityView {
+    pub configured: bool,
+    pub key_present: bool,
+    pub ready: bool,
+    pub detail: String,
+}
+
+/// A channel as shown to the settings UI: the persisted config plus derived
+/// readiness information and inherited defaults for each capability.
+#[derive(Debug, Clone, Serialize)]
+pub struct ChannelView {
+    #[serde(flatten)]
+    pub config: ChannelConfig,
+    pub key_present: bool,
+    pub llm_status: Option<ChannelCapabilityView>,
+    pub image_status: Option<ChannelCapabilityView>,
+    pub video_status: Option<ChannelCapabilityView>,
+    pub speech_status: Option<ChannelCapabilityView>,
+    /// Capability labels in fixed order, e.g. ["大模型", "生图"].
+    pub summary: Vec<String>,
+    /// True when at least one enabled capability has all fields and its key.
+    pub ready: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChannelsView {
+    pub config_path: String,
+    pub channels: Vec<ChannelView>,
+    pub fallback: bool,
+    /// Whether the workspace AI mode currently calls channel models.
+    pub ai_channel_mode: bool,
+    /// Whether the workspace TTS mode currently calls channel models.
+    pub speech_channel_mode: bool,
+    /// Ordered candidates for each capability (disabled / incomplete channels
+    /// are excluded). Useful for showing the actual fallback order.
+    pub llm_order: Vec<String>,
+    pub image_order: Vec<String>,
+    pub video_order: Vec<String>,
+    pub speech_order: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChannelsUpdateRequest {
+    pub channels: Vec<ChannelConfig>,
+    pub fallback: bool,
+}
+
+impl Default for ChannelsUpdateRequest {
+    fn default() -> Self {
+        Self {
+            channels: Vec::new(),
+            fallback: true,
+        }
+    }
+}
+
+/// Result of testing one draft channel (never persisted, never echoes keys).
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct ChannelCapabilityTest {
+    pub ok: bool,
+    pub status: String,
+    pub detail: String,
+    pub elapsed_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct ChannelTestView {
+    pub ok: bool,
+    pub key_present: bool,
+    pub llm: Option<ChannelCapabilityTest>,
+    pub image: Option<ChannelCapabilityTest>,
+    pub video: Option<ChannelCapabilityTest>,
+    pub speech: Option<ChannelCapabilityTest>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -576,6 +675,7 @@ pub struct TtsSettingsView {
     pub rate: i32,
     pub trailing_silence_ms: u32,
     pub min_scene_secs: f32,
+    pub partner_voice: Option<String>,
     pub cli: CliSettingsView,
 }
 

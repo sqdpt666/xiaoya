@@ -7,7 +7,7 @@ use crate::types::{
 };
 use frameflow_core::config::{
     AppConfig, CapabilitiesConfig, ImageModelConfig, ImageProtocol, McpToolConfig,
-    VideoModelConfig, VideoProtocol,
+    ModelCandidate, VideoModelConfig, VideoProtocol,
 };
 use frameflow_core::models::AssetKind;
 use std::time::{Duration, Instant};
@@ -343,6 +343,10 @@ impl StudioService {
         let mut candidate = live.0.clone();
         let engine = live.1.clone();
         mutate(&mut candidate.capabilities)?;
+        candidate.sync_legacy_image_into_channels();
+        candidate.sync_legacy_video_into_channels();
+        candidate.refresh_legacy_mirror();
+        super::channels::validate_channels(&candidate.channels)?;
         let disk = AppConfig::load(&self.config_path).map_err(|_| {
             FrameError::Conflict("配置文件已损坏或不可读，请检查并重新启动工作台。".into())
         })?;
@@ -395,32 +399,12 @@ impl StudioService {
 
     pub async fn test_capability_image(&self) -> ModelTestResult {
         let cfg = self.cfg().capabilities.image;
-        if cfg.protocol != ImageProtocol::OpenAiImages {
-            return providers::offline_config_check(
-                "生图模型",
-                providers::image_protocol_label(cfg.protocol),
-                cfg.enabled,
-                &cfg.base_url,
-                &cfg.model,
-                &cfg.api_key_env,
-            );
-        }
-        test_openai_compatible_models("图像生成模型", &cfg.base_url, &cfg.model, &cfg.api_key_env, cfg.timeout_secs.min(25), cfg.enabled).await
+        test_image_config_draft(&cfg).await
     }
 
     pub async fn test_capability_video(&self) -> ModelTestResult {
         let cfg = self.cfg().capabilities.video;
-        if cfg.protocol != VideoProtocol::OpenAiVideos {
-            return providers::offline_config_check(
-                "视频模型",
-                providers::video_protocol_label(cfg.protocol),
-                cfg.enabled,
-                &cfg.base_url,
-                &cfg.model,
-                &cfg.api_key_env,
-            );
-        }
-        test_openai_compatible_models("视频生成模型", &cfg.base_url, &cfg.model, &cfg.api_key_env, cfg.timeout_secs.min(25), cfg.enabled).await
+        test_video_config_draft(&cfg).await
     }
 
     pub async fn test_mcp_tool(&self, id: &str) -> Result<McpTestResult> {
@@ -471,8 +455,70 @@ impl StudioService {
         &self,
         request: &GenerateMediaRequest,
     ) -> GeneratedMediaResult {
-        let cfg = self.cfg().capabilities.image;
-        self.generate_image_with_config(&cfg, request).await
+        let cfg = self.cfg();
+        let candidates = cfg.image_candidates();
+        self.generate_image_with_fallback(&candidates, cfg.channels.fallback, request)
+            .await
+    }
+
+    /// Try image channels in priority order. Image generation is synchronous:
+    /// an explicit refusal (quota / rate limit / auth / unreachable) means no
+    /// image was produced, so trying the next channel cannot double-bill.
+    pub(super) async fn generate_image_with_fallback(
+        &self,
+        candidates: &[ModelCandidate<ImageModelConfig>],
+        fallback_enabled: bool,
+        request: &GenerateMediaRequest,
+    ) -> GeneratedMediaResult {
+        if candidates.is_empty() {
+            return GeneratedMediaResult {
+                ok: false,
+                status: "disabled".into(),
+                detail: "没有可用的生图渠道。请在「设置 → 模型渠道」启用至少一个生图能力并配置密钥。"
+                    .into(),
+                asset: None,
+                remote_id: None,
+                elapsed_ms: 0,
+                channel_id: None,
+                channel_name: None,
+                fallback_used: false,
+            };
+        }
+        let mut attempts: Vec<String> = Vec::new();
+        for (index, candidate) in candidates.iter().enumerate() {
+            let mut result = self
+                .generate_image_with_config(&candidate.config, request)
+                .await;
+            result.channel_id = Some(candidate.channel_id.clone());
+            result.channel_name = Some(candidate.channel_name.clone());
+            result.fallback_used = index > 0;
+            let has_next = index + 1 < candidates.len();
+            if result.ok {
+                if !attempts.is_empty() {
+                    result.detail = format!(
+                        "{}（已自动降级到渠道「{}」；此前：{}）",
+                        result.detail,
+                        candidate.channel_name,
+                        attempts.join("；")
+                    );
+                }
+                return result;
+            }
+            let eligible = media_fallback_eligible("image", &result);
+            if fallback_enabled && eligible && has_next {
+                attempts.push(format!("{}：{}", candidate.channel_name, result.detail));
+                continue;
+            }
+            if !attempts.is_empty() {
+                result.detail = format!(
+                    "{}。此前已尝试：{}",
+                    result.detail,
+                    attempts.join("；")
+                );
+            }
+            return result;
+        }
+        unreachable!("candidates is not empty and the loop returns on the last item")
     }
 
     /// Same single-shot image generation path as the capability hub, with an
@@ -496,11 +542,75 @@ impl StudioService {
         &self,
         request: &GenerateMediaRequest,
     ) -> GeneratedMediaResult {
-        let cfg = self.cfg().capabilities.video;
-        if cfg.protocol != VideoProtocol::OpenAiVideos {
-            return providers::generate_provider_video(self, &cfg, request).await;
+        let cfg = self.cfg();
+        let candidates = cfg.video_candidates();
+        self.generate_video_with_fallback(&candidates, cfg.channels.fallback, request)
+            .await
+    }
+
+    /// Try video channels in priority order. Only a clear rejection before a
+    /// remote task exists is retried on the next channel; once a provider has
+    /// accepted a task (remote_id present) or the outcome is ambiguous
+    /// (timeout / connection lost / 5xx), the call never re-submits to avoid
+    /// duplicate billing.
+    pub(super) async fn generate_video_with_fallback(
+        &self,
+        candidates: &[ModelCandidate<VideoModelConfig>],
+        fallback_enabled: bool,
+        request: &GenerateMediaRequest,
+    ) -> GeneratedMediaResult {
+        if candidates.is_empty() {
+            return GeneratedMediaResult {
+                ok: false,
+                status: "disabled".into(),
+                detail: "没有可用的生视频渠道。请在「设置 → 模型渠道」启用至少一个生视频能力并配置密钥。"
+                    .into(),
+                asset: None,
+                remote_id: None,
+                elapsed_ms: 0,
+                channel_id: None,
+                channel_name: None,
+                fallback_used: false,
+            };
         }
-        generate_video_impl(self, &cfg, request).await
+        let mut attempts: Vec<String> = Vec::new();
+        for (index, candidate) in candidates.iter().enumerate() {
+            let cfg = &candidate.config;
+            let mut result = if cfg.protocol != VideoProtocol::OpenAiVideos {
+                providers::generate_provider_video(self, cfg, request).await
+            } else {
+                generate_video_impl(self, cfg, request).await
+            };
+            result.channel_id = Some(candidate.channel_id.clone());
+            result.channel_name = Some(candidate.channel_name.clone());
+            result.fallback_used = index > 0;
+            let has_next = index + 1 < candidates.len();
+            if result.ok {
+                if !attempts.is_empty() {
+                    result.detail = format!(
+                        "{}（已自动降级到渠道「{}」；此前：{}）",
+                        result.detail,
+                        candidate.channel_name,
+                        attempts.join("；")
+                    );
+                }
+                return result;
+            }
+            let eligible = result.remote_id.is_none() && media_fallback_eligible("video", &result);
+            if fallback_enabled && eligible && has_next {
+                attempts.push(format!("{}：{}", candidate.channel_name, result.detail));
+                continue;
+            }
+            if !attempts.is_empty() {
+                result.detail = format!(
+                    "{}。此前已尝试：{}",
+                    result.detail,
+                    attempts.join("；")
+                );
+            }
+            return result;
+        }
+        unreachable!("candidates is not empty and the loop returns on the last item")
     }
 
     /// AI strategy mode: one OpenAI-compatible chat operation with native
@@ -633,6 +743,66 @@ fn generation_failure(mut result: GeneratedMediaResult, started: Instant, status
     result
 }
 
+/// The server failed while handling the request; it does not say whether a
+/// task was created.
+pub(super) fn detail_is_server_error(detail: &str) -> bool {
+    let lower = detail.to_lowercase();
+    ["http 500", "http 502", "http 503", "http 504", "http 520", "http 522", "http 524"]
+        .iter()
+        .any(|keyword| lower.contains(keyword))
+}
+
+fn detail_looks_like_refusal(detail: &str) -> bool {
+    let lower = detail.to_lowercase();
+    [
+        "quota",
+        "insufficient",
+        "balance",
+        "余额",
+        "额度",
+        "欠费",
+        "billing",
+        "credit",
+        "rate limit",
+        "too many requests",
+        "exceeded",
+        "unauthorized",
+        "invalid api key",
+        "http 401",
+        "http 402",
+        "http 403",
+        "http 404",
+        "http 429",
+        "http 500",
+        "http 502",
+        "http 503",
+        "http 504",
+    ]
+    .iter()
+    .any(|keyword| lower.contains(keyword))
+}
+
+/// Whether a failed media call may safely be retried on the next channel.
+/// A timeout or ambiguous connection loss is never eligible: the provider may
+/// have accepted (and billed) the request even though no response arrived.
+pub(super) fn media_fallback_eligible(kind: &str, result: &GeneratedMediaResult) -> bool {
+    if result.ok {
+        return false;
+    }
+    match result.status.as_str() {
+        "disabled" | "missing_key" | "invalid_config" | "unauthorized" | "rate_limited"
+        | "insufficient_balance" => true,
+        // For video, a 5xx answer to the create request is ambiguous: the
+        // provider may have accepted (and billed) the task. Never re-submit.
+        "http_error" => {
+            detail_looks_like_refusal(&result.detail)
+                && (kind == "image" || !detail_is_server_error(&result.detail))
+        }
+        "unreachable" => kind == "image",
+        _ => false,
+    }
+}
+
 async fn generate_image_impl(
     service: &StudioService,
     cfg: &ImageModelConfig,
@@ -642,6 +812,7 @@ async fn generate_image_impl(
     let started = Instant::now();
     let empty = || GeneratedMediaResult {
         ok: false, status: String::new(), detail: String::new(), asset: None, remote_id: None, elapsed_ms: 0,
+        channel_id: None, channel_name: None, fallback_used: false,
     };
     let label = "生图模型";
     let key = match media_precheck(&request.prompt, cfg.enabled, &cfg.base_url, &cfg.model, &cfg.api_key_env, label) {
@@ -778,6 +949,7 @@ async fn generate_video_impl(
     let started = Instant::now();
     let empty = || GeneratedMediaResult {
         ok: false, status: String::new(), detail: String::new(), asset: None, remote_id: None, elapsed_ms: 0,
+        channel_id: None, channel_name: None, fallback_used: false,
     };
     let label = "视频模型";
     let key = match media_precheck(&request.prompt, cfg.enabled, &cfg.base_url, &cfg.model, &cfg.api_key_env, label) {
@@ -1036,6 +1208,37 @@ async fn test_openai_compatible_models(
     result.models = models;
     result.detail = format!("{prefix}已连接并验证鉴权；{model_note} 本测试只检查 /models，不发起生图或视频生成计费请求。");
     result
+}
+
+/// Test a draft image model config (used by the channel editor and the
+/// legacy capability endpoint). Never generates media or bills a request.
+pub(super) async fn test_image_config_draft(cfg: &ImageModelConfig) -> ModelTestResult {
+    if cfg.protocol != ImageProtocol::OpenAiImages {
+        return providers::offline_config_check(
+            "生图模型",
+            providers::image_protocol_label(cfg.protocol),
+            cfg.enabled,
+            &cfg.base_url,
+            &cfg.model,
+            &cfg.api_key_env,
+        );
+    }
+    test_openai_compatible_models("图像生成模型", &cfg.base_url, &cfg.model, &cfg.api_key_env, cfg.timeout_secs.min(25), cfg.enabled).await
+}
+
+/// Test a draft video model config. Never submits a paid video task.
+pub(super) async fn test_video_config_draft(cfg: &VideoModelConfig) -> ModelTestResult {
+    if cfg.protocol != VideoProtocol::OpenAiVideos {
+        return providers::offline_config_check(
+            "视频模型",
+            providers::video_protocol_label(cfg.protocol),
+            cfg.enabled,
+            &cfg.base_url,
+            &cfg.model,
+            &cfg.api_key_env,
+        );
+    }
+    test_openai_compatible_models("视频生成模型", &cfg.base_url, &cfg.model, &cfg.api_key_env, cfg.timeout_secs.min(25), cfg.enabled).await
 }
 
 #[derive(Debug)]

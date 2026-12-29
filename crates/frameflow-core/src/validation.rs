@@ -79,7 +79,69 @@ pub fn normalize_script(script: &mut Script) {
             }
         }
         scene.source_refs = refs;
+        scene.directing = scene.directing.take().and_then(|mut directing| {
+            directing.speaker = canonical_token(&directing.speaker, &SPEAKERS).unwrap_or("presenter").to_string();
+            directing.chapter = directing
+                .chapter
+                .take()
+                .map(|text| text.trim().to_string())
+                .filter(|text| !text.is_empty());
+            let mut stage: Vec<crate::models::StageElement> = Vec::new();
+            for mut element in directing.stage.drain(..) {
+                let Some(kind) = canonical_token(&element.kind, &STAGE_KINDS) else { continue };
+                element.kind = kind.to_string();
+                element.text = element.text.split_whitespace().collect::<Vec<_>>().join(" ").trim().to_string();
+                element.text = element.text.chars().take(24).collect();
+                if matches!(kind, "card" | "chip" | "app" | "check" | "counter") && element.text.is_empty() {
+                    continue;
+                }
+                let unit = |value: f32, fallback: f32| {
+                    if value.is_finite() { value.clamp(0.0, 1.0) } else { fallback }
+                };
+                element.x = unit(element.x, 0.0);
+                element.y = unit(element.y, stage.len() as f32 * 0.2);
+                element.w = unit(element.w, 0.5).max(0.12);
+                element.show_at = unit(element.show_at, 0.0);
+                element.hide_at = element.hide_at.filter(|v| v.is_finite()).map(|v| v.clamp(element.show_at, 1.0));
+                if stage.len() == 8 {
+                    break;
+                }
+                stage.push(element);
+            }
+            directing.stage = stage;
+            directing.shot = directing.shot.take().map(|mut shot| {
+                shot.shot_size = shot.shot_size.take().and_then(|v| canonical_token(&v, &SHOT_SIZES).map(str::to_string));
+                shot.camera = shot.camera.take().and_then(|v| canonical_token(&v, &CAMERA_MOVES).map(str::to_string));
+                shot.action_beats = shot
+                    .action_beats
+                    .iter()
+                    .map(|beat| beat.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .filter(|beat| !beat.trim().is_empty())
+                    .map(|beat| beat.trim().chars().take(60).collect::<String>())
+                    .take(6)
+                    .collect();
+                shot
+            });
+            if directing == crate::models::SceneDirection::default() {
+                None
+            } else {
+                Some(directing)
+            }
+        });
     }
+    let mut chapters: Vec<crate::models::Chapter> = Vec::new();
+    for mut chapter in script.chapters.drain(..) {
+        chapter.id = chapter.id.trim().to_string();
+        chapter.title = chapter.title.split_whitespace().collect::<Vec<_>>().join(" ").trim().to_string();
+        chapter.title = chapter.title.chars().take(8).collect();
+        if !chapter.id.is_empty() && !chapter.title.is_empty() && !chapters.iter().any(|c| c.id == chapter.id) {
+            chapters.push(chapter);
+        }
+        if chapters.len() == 8 {
+            break;
+        }
+    }
+    script.chapters = chapters;
     for source in &mut script.sources {
         source.title = source.title.trim().to_string();
         source.url = source.url.trim().to_string();
@@ -120,6 +182,64 @@ fn canonical_visual_kind(raw: &str) -> Option<&'static str> {
         other => other,
     };
     VISUAL_KINDS.iter().copied().find(|known| *known == key)
+}
+
+fn canonical_token(raw: &str, vocabulary: &[&'static str]) -> Option<&'static str> {
+    let normalized = raw.trim().to_ascii_lowercase().replace([' ', '-'], "_");
+    vocabulary.iter().copied().find(|known| *known == normalized)
+}
+
+/// Characters allowed to narrate a scene.
+pub const SPEAKERS: [&str; 2] = ["presenter", "buddy"];
+
+/// Program-drawn objects for a scene stage.
+pub const STAGE_KINDS: [&str; 11] = [
+    "card", "chip", "app", "blob", "monitor", "arrow", "check", "gauge", "stack", "counter", "label",
+];
+
+/// Shot sizes a generated clip may be asked for.
+pub const SHOT_SIZES: [&str; 9] = [
+    "extreme_wide", "wide", "medium_wide", "medium", "medium_close", "close_up", "extreme_close", "insert",
+    "over_shoulder",
+];
+
+/// Camera movements a generated clip may be asked for.
+pub const CAMERA_MOVES: [&str; 11] = [
+    "static", "pan", "tilt", "push_in", "pull_out", "tracking", "orbit", "crane", "rise", "drop", "handheld",
+];
+
+/// Plain-language camera description used by the shot prompt compiler.
+pub fn camera_phrase(camera: &str) -> Option<&'static str> {
+    Some(match camera {
+        "static" => "固定机位，镜头不移动",
+        "pan" => "镜头原地左右横摇",
+        "tilt" => "镜头原地上下竖摇",
+        "push_in" => "镜头缓慢向前推进",
+        "pull_out" => "镜头缓慢向后拉远",
+        "tracking" => "镜头跟随主体移动",
+        "orbit" => "镜头围绕主体环绕运动",
+        "crane" => "镜头升降运动",
+        "rise" => "镜头上升",
+        "drop" => "镜头快速下降",
+        "handheld" => "手持镜头，轻微自然晃动",
+        _ => return None,
+    })
+}
+
+/// Plain-language shot size description used by the shot prompt compiler.
+pub fn shot_size_phrase(shot_size: &str) -> Option<&'static str> {
+    Some(match shot_size {
+        "extreme_wide" => "大远景",
+        "wide" => "远景",
+        "medium_wide" => "全景",
+        "medium" => "中景",
+        "medium_close" => "近景",
+        "close_up" => "特写",
+        "extreme_close" => "大特写",
+        "insert" => "插入镜头特写",
+        "over_shoulder" => "过肩镜头",
+        _ => return None,
+    })
 }
 
 pub fn normalize_tags(tags: &[String]) -> Vec<String> {
@@ -274,6 +394,23 @@ pub fn validate_script(script: &Script, policy: &PolicyConfig) -> Result<()> {
                 )));
             }
         }
+        if let Some(directing) = &scene.directing {
+            if directing.stage.len() > 8 {
+                return Err(FrameError::Validation(format!(
+                    "分镜 {} 的舞台元素最多 8 个。",
+                    index + 1
+                )));
+            }
+            if let Some(chapter) = &directing.chapter {
+                if !script.chapters.iter().any(|known| &known.id == chapter) {
+                    return Err(FrameError::Validation(format!(
+                        "分镜 {} 引用的章节「{}」未在脚本 chapters 中定义。",
+                        index + 1,
+                        chapter
+                    )));
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -404,5 +541,111 @@ mod tests {
         let mut too_many = sample_script();
         too_many.scenes[0].visual_points = vec!["一".into(), "二".into(), "三".into(), "四".into()];
         assert!(validate_script(&too_many, &PolicyConfig::default()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod directing_tests {
+    use super::*;
+    use crate::models::{SceneDirection, ShotSpec, StageElement};
+    use crate::sample::sample_script;
+    use crate::util::stable_json_hash;
+
+    fn minimal_scene() -> crate::models::Scene {
+        let mut script = sample_script();
+        normalize_script(&mut script);
+        script.scenes.remove(0)
+    }
+
+    fn script_with_scene(directing: SceneDirection) -> crate::models::Script {
+        let mut script = sample_script();
+        script.scenes[0].directing = Some(directing);
+        script
+    }
+
+    #[test]
+    fn legacy_scripts_keep_their_bytes_and_hash() {
+        // A scene without directing notes must serialize exactly as before the
+        // field existed, so cached voices, renders and review hashes survive.
+        let scene = minimal_scene();
+        let json = serde_json::to_string(&scene).unwrap();
+        assert!(!json.contains("directing"));
+        let script = sample_script();
+        assert!(!serde_json::to_string(&script).unwrap().contains("chapters"));
+        let again = serde_json::from_str::<crate::models::Scene>(&json).unwrap();
+        assert_eq!(stable_json_hash(&scene).unwrap(), stable_json_hash(&again).unwrap());
+    }
+
+    #[test]
+    fn directing_is_canonicalized_and_bounded() {
+        let mut script = script_with_scene(SceneDirection {
+            speaker: "alien".into(),
+            chapter: None,
+            stage: (0..12)
+                .map(|i| StageElement {
+                    kind: if i == 1 { "unknown".into() } else { "Card".into() },
+                    text: if i == 2 { "   ".into() } else { format!("要点{i}") },
+                    x: 9.0,
+                    y: -1.0,
+                    w: 0.0,
+                    show_at: 2.0,
+                    hide_at: Some(f32::NAN),
+                })
+                .collect(),
+            shot: Some(ShotSpec {
+                shot_size: Some("Close-Up".into()),
+                camera: Some("push in".into()),
+                lens: None,
+                lighting: None,
+                action_beats: vec!["  黑笔 落纸 ".into(), "".into()],
+                end_state: None,
+                seed: Some(7),
+            }),
+        });
+        normalize_script(&mut script);
+        let directing = script.scenes[0].directing.as_ref().unwrap();
+        assert_eq!(directing.speaker, "presenter", "unknown speakers fall back to the presenter");
+        assert_eq!(directing.stage.len(), 8);
+        assert_eq!(directing.stage[0].kind, "card");
+        assert_eq!(directing.stage[1].text, "要点3", "invalid kind and blank text are dropped");
+        assert_eq!((directing.stage[0].x, directing.stage[0].y, directing.stage[0].w), (1.0, 0.0, 0.12));
+        assert_eq!(directing.stage[0].show_at, 1.0);
+        assert!(directing.stage[0].hide_at.is_none());
+        let shot = directing.shot.as_ref().unwrap();
+        assert_eq!(shot.shot_size.as_deref(), Some("close_up"));
+        assert_eq!(shot.camera.as_deref(), Some("push_in"));
+        assert_eq!(shot.action_beats, vec!["黑笔 落纸".to_string()]);
+        assert_eq!(camera_phrase("push_in"), Some("镜头缓慢向前推进"));
+        assert_eq!(shot_size_phrase("close_up"), Some("特写"));
+
+        let mut buddy = script_with_scene(SceneDirection { speaker: "buddy".into(), ..Default::default() });
+        normalize_script(&mut buddy);
+        assert!(buddy.scenes[0].directing.as_ref().unwrap().buddy_speaks());
+    }
+
+    #[test]
+    fn an_all_default_direction_is_dropped() {
+        let mut script = script_with_scene(SceneDirection::default());
+        normalize_script(&mut script);
+        assert!(script.scenes[0].directing.is_none());
+    }
+
+    #[test]
+    fn chapters_are_trimmed_and_scene_references_are_checked() {
+        let mut script = sample_script();
+        script.chapters = vec![
+            crate::models::Chapter { id: "a".into(), title: " AI 是什么 ".into() },
+            crate::models::Chapter { id: "a".into(), title: "重复".into() },
+            crate::models::Chapter { id: "".into(), title: "无编号".into() },
+        ];
+        script.scenes[0].directing = Some(SceneDirection { chapter: Some("a".into()), ..Default::default() });
+        script.scenes[1].directing = Some(SceneDirection { chapter: Some("zzz".into()), ..Default::default() });
+        let policy = PolicyConfig::default();
+        assert!(validate_script(&script, &policy).is_err(), "undefined chapter reference is rejected");
+        normalize_script(&mut script);
+        assert_eq!(script.chapters.len(), 1);
+        assert_eq!(script.chapters[0].title, "AI 是什么");
+        script.scenes[1].directing = None;
+        validate_script(&script, &policy).unwrap();
     }
 }

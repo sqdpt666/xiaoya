@@ -592,7 +592,8 @@ impl StudioService {
                     return Err(invalid("材料不能超过 6000 字或包含空字符。"));
                 }
                 let card = if use_ai {
-                    let planner = ScriptService::new(&self.cfg().ai)?;
+                    let cfg = self.cfg();
+                    let planner = ScriptService::from_candidates(&cfg.ai_candidates())?;
                     let data = planner
                         .plan_json(
                             PROMPT,

@@ -1,5 +1,5 @@
 use crate::process::{find_executable, run_command};
-use frameflow_core::config::{AiConfig, AiProviderKind, PolicyConfig};
+use frameflow_core::config::{AiConfig, AiProviderKind, ModelCandidate, PolicyConfig};
 use frameflow_core::editorial::{ScriptBrief, AI_TUTORIAL, HOT_NEWS, PRODUCT_PROMO, PROMO_LINE};
 use frameflow_core::error::{FrameError, Result};
 use frameflow_core::layout::{assess, FEED};
@@ -20,25 +20,80 @@ use writing::{builtin_script, Genre};
 /// builtin outline, OpenAI-compatible Chat Completions, or a local CLI agent.
 pub struct ScriptService {
     config: AiConfig,
+    /// Ordered call candidates: the first entry is the primary config, later
+    /// entries are fallback channels. Each entry carries the channel name for
+    /// readable errors.
+    candidates: Vec<(String, AiConfig)>,
     client: reqwest::Client,
 }
 
 impl ScriptService {
     pub fn new(config: &AiConfig) -> Result<Self> {
+        Self::from_single("默认渠道".to_string(), config.clone())
+    }
+
+    /// Build a service from ordered channel candidates (primary first). The
+    /// first candidate drives `provider_label`/`readiness`; all of them are
+    /// tried in order when a channel is unavailable (quota, rate limit, auth,
+    /// connect failure or context overflow).
+    pub fn from_candidates(candidates: &[ModelCandidate<AiConfig>]) -> Result<Self> {
+        let Some(first) = candidates.first() else {
+            return Err(FrameError::Capability(
+                "没有可用的大模型渠道。请在设置 → 模型渠道启用至少一个渠道，或把脚本写作改回离线提纲。"
+                    .into(),
+            ));
+        };
+        let mut service = Self::from_single(first.channel_name.clone(), first.config.clone())?;
+        for candidate in candidates.iter().skip(1) {
+            service
+                .candidates
+                .push((candidate.channel_name.clone(), candidate.config.clone()));
+        }
+        service.rebuild_client()?;
+        Ok(service)
+    }
+
+    fn from_single(label: String, config: AiConfig) -> Result<Self> {
+        let candidates = vec![(label, config.clone())];
+        let mut service = Self {
+            config,
+            candidates,
+            client: reqwest::Client::new(),
+        };
+        service.rebuild_client()?;
+        Ok(service)
+    }
+
+    fn rebuild_client(&mut self) -> Result<()> {
+        let timeout = self
+            .candidates
+            .iter()
+            .map(|(_, config)| config.timeout_secs)
+            .max()
+            .unwrap_or(self.config.timeout_secs)
+            .max(1);
         let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(config.timeout_secs.max(1)))
+            .timeout(Duration::from_secs(timeout))
             .build()
             .map_err(|err| FrameError::External(format!("无法初始化 AI HTTP 客户端：{err}")))?;
-        Ok(Self {
-            config: config.clone(),
-            client,
-        })
+        self.client = client;
+        Ok(())
     }
 
     pub fn provider_label(&self) -> String {
         match self.config.provider {
             AiProviderKind::Builtin => "内置提纲生成器".into(),
-            AiProviderKind::OpenAi => format!("OpenAI 兼容 API · {}", self.config.model),
+            AiProviderKind::OpenAi => {
+                if self.candidates.len() > 1 {
+                    format!(
+                        "OpenAI 兼容 API · {}（{} 个渠道）",
+                        self.config.model,
+                        self.candidates.len()
+                    )
+                } else {
+                    format!("OpenAI 兼容 API · {}", self.config.model)
+                }
+            }
             AiProviderKind::Cli => "本地 Agent CLI".into(),
         }
     }
@@ -507,96 +562,164 @@ impl ScriptService {
                 "AI 调用生图/生视频工具需要先在设置中将 AI 脚本/写作方式配置为 OpenAI 兼容 API，并启用工具支持的模型。".into(),
             ));
         }
-        let api_key = frameflow_core::secrets::resolve(&self.config.api_key_env).ok_or_else(|| {
-            FrameError::Capability(format!(
+        let mut failures: Vec<String> = Vec::new();
+        let total = self.candidates.len();
+        let mut last_error: Option<AttemptError> = None;
+        for (index, (label, config)) in self.candidates.iter().enumerate() {
+            let has_next = index + 1 < total;
+            let fitted = fit_messages_to_context(config, messages);
+            match self
+                .chat_with_tools_once(label, config, &fitted, tools)
+                .await
+            {
+                Ok(message) => return Ok(message),
+                Err(err) => {
+                    if err.fallback && has_next {
+                        tracing::warn!(channel = %label, error = %err.message, "AI 渠道不可用，尝试下一个渠道");
+                        failures.push(format!("{label}：{}", err.message));
+                        last_error = Some(err);
+                        continue;
+                    }
+                    return Err(self.finish_error(err, &failures));
+                }
+            }
+        }
+        match last_error {
+            Some(err) => Err(self.finish_error(err, &failures)),
+            None => Err(FrameError::External("没有可用的大模型渠道。".into())),
+        }
+    }
+
+    async fn chat_with_tools_once(
+        &self,
+        label: &str,
+        config: &AiConfig,
+        messages: &[Value],
+        tools: &[Value],
+    ) -> std::result::Result<Value, AttemptError> {
+        let api_key = frameflow_core::secrets::resolve(&config.api_key_env).ok_or_else(|| {
+            AttemptError::capability(format!(
                 "未找到密钥 {}，无法调用 AI 接口。请在设置页填写密钥，或设置同名环境变量后重试。",
-                self.config.api_key_env
+                config.api_key_env
             ))
         })?;
-        let url = format!(
-            "{}/chat/completions",
-            self.config.base_url.trim_end_matches('/')
-        );
+        let url = format!("{}/chat/completions", config.base_url.trim_end_matches('/'));
         let mut body = json!({
-            "model": self.config.model,
+            "model": config.model,
             "messages": messages,
             "tools": tools,
             "tool_choice": "auto",
         });
-        let reasoning = self
-            .config
-            .reasoning_effort
-            .as_deref()
-            .map(str::trim)
-            .filter(|value| !value.is_empty());
-        if let Some(effort) = reasoning {
-            body["reasoning_effort"] = json!(effort);
-        }
-        if self.config.send_temperature && reasoning.is_none_or(|value| value == "none") {
-            body["temperature"] = json!(self.config.temperature);
-        }
+        apply_sampling(&mut body, config);
         let response = self
             .client
             .post(&url)
+            .timeout(Duration::from_secs(config.timeout_secs.max(1)))
             .bearer_auth(api_key)
             .json(&body)
             .send()
             .await
-            .map_err(|err| FrameError::External(format!("AI 工具调用请求失败：{err}")))?;
+            .map_err(|err| transport_failure(&err, "AI 工具调用请求失败"))?;
         let status = response.status();
         let text = response
             .text()
             .await
-            .map_err(|err| FrameError::External(format!("读取 AI 工具响应失败：{err}")))?;
+            .map_err(|err| AttemptError::new(format!("读取 AI 工具响应失败：{err}"), false))?;
         if !status.is_success() {
-            return Err(FrameError::External(format!(
-                "AI 工具调用返回 HTTP {}：{}",
-                status.as_u16(),
-                tail(text.trim(), 700)
-            )));
+            return Err(http_failure("AI 工具调用", status.as_u16(), &text));
         }
         let value: Value = serde_json::from_str(&text)
-            .map_err(|err| FrameError::External(format!("AI 工具调用响应不是 JSON：{err}")))?;
+            .map_err(|err| AttemptError::new(format!("AI 工具调用响应不是 JSON：{err}"), false))?;
         value
             .pointer("/choices/0/message")
             .cloned()
-            .ok_or_else(|| FrameError::External("AI 工具调用响应缺少 choices[0].message。".into()))
+            .ok_or_else(|| {
+                let _ = label;
+                AttemptError::new("AI 工具调用响应缺少 choices[0].message。".into(), false)
+            })
     }
 
     async fn call_openai(&self, system: &str, user: &str) -> Result<String> {
-        let api_key = frameflow_core::secrets::resolve(&self.config.api_key_env).ok_or_else(|| {
-            FrameError::Capability(format!(
+        let mut failures: Vec<String> = Vec::new();
+        let total = self.candidates.len();
+        let mut last_error: Option<AttemptError> = None;
+        for (index, (label, config)) in self.candidates.iter().enumerate() {
+            let has_next = index + 1 < total;
+            let fitted_user = fit_user_to_context(config, system, user);
+            match self
+                .call_openai_once(label, config, system, &fitted_user)
+                .await
+            {
+                Ok(content) => {
+                    if !failures.is_empty() {
+                        tracing::info!(channel = %label, "AI 调用已自动降级到备用渠道");
+                    }
+                    return Ok(content);
+                }
+                Err(err) => {
+                    if err.fallback && has_next {
+                        tracing::warn!(channel = %label, error = %err.message, "AI 渠道不可用，尝试下一个渠道");
+                        failures.push(format!("{label}：{}", err.message));
+                        last_error = Some(err);
+                        continue;
+                    }
+                    return Err(self.finish_error(err, &failures));
+                }
+            }
+        }
+        match last_error {
+            Some(err) => Err(self.finish_error(err, &failures)),
+            None => Err(FrameError::External("没有可用的大模型渠道。".into())),
+        }
+    }
+
+    fn finish_error(&self, err: AttemptError, failures: &[String]) -> FrameError {
+        let detail = if failures.is_empty() {
+            err.message
+        } else {
+            format!("{}（此前已尝试：{}）", err.message, failures.join("；"))
+        };
+        if err.capability {
+            FrameError::Capability(detail)
+        } else {
+            FrameError::External(detail)
+        }
+    }
+
+    async fn call_openai_once(
+        &self,
+        _label: &str,
+        config: &AiConfig,
+        system: &str,
+        user: &str,
+    ) -> std::result::Result<String, AttemptError> {
+        let api_key = frameflow_core::secrets::resolve(&config.api_key_env).ok_or_else(|| {
+            AttemptError::capability(format!(
                 "未找到密钥 {}，无法调用 AI 接口。请在设置页填写密钥，或设置同名环境变量后重试。",
-                self.config.api_key_env
+                config.api_key_env
             ))
         })?;
-        let url = format!(
-            "{}/chat/completions",
-            self.config.base_url.trim_end_matches('/')
-        );
-        let body = openai_chat_body(&self.config, system, user);
+        let url = format!("{}/chat/completions", config.base_url.trim_end_matches('/'));
+        let body = openai_chat_body(config, system, user);
         let response = self
             .client
             .post(&url)
+            .timeout(Duration::from_secs(config.timeout_secs.max(1)))
             .bearer_auth(api_key)
             .json(&body)
             .send()
             .await
-            .map_err(|err| FrameError::External(format!("AI 接口请求失败：{err}")))?;
+            .map_err(|err| transport_failure(&err, "AI 接口请求失败"))?;
         let status = response.status();
         let text = response
             .text()
             .await
-            .map_err(|err| FrameError::External(format!("读取 AI 接口响应失败：{err}")))?;
+            .map_err(|err| AttemptError::new(format!("读取 AI 接口响应失败：{err}"), false))?;
         if !status.is_success() {
-            return Err(FrameError::External(format!(
-                "AI 接口返回 HTTP {}：{}",
-                status.as_u16(),
-                tail(text.trim(), 900)
-            )));
+            return Err(http_failure("AI 接口", status.as_u16(), &text));
         }
         let value: Value = serde_json::from_str(&text)
-            .map_err(|err| FrameError::External(format!("AI 接口响应不是 JSON：{err}")))?;
+            .map_err(|err| AttemptError::new(format!("AI 接口响应不是 JSON：{err}"), false))?;
         let content = value
             .pointer("/choices/0/message/content")
             .and_then(|content| {
@@ -612,10 +735,13 @@ impl ScriptService {
             })
             .filter(|content| !content.trim().is_empty())
             .ok_or_else(|| {
-                FrameError::External(format!(
-                    "AI 接口响应中没有 choices[0].message.content：{}",
-                    head(text.trim(), 500)
-                ))
+                AttemptError::new(
+                    format!(
+                        "AI 接口响应中没有 choices[0].message.content：{}",
+                        head(text.trim(), 500)
+                    ),
+                    false,
+                )
             })?;
         Ok(content)
     }
@@ -682,6 +808,213 @@ impl ScriptService {
     }
 }
 
+/// A failed provider attempt. `fallback` is true only when the provider
+/// clearly refused the request before doing any billable work (quota, rate
+/// limit, auth, context overflow) or the connection could not be established.
+/// Timeouts and ambiguous failures are never retried on another channel.
+struct AttemptError {
+    message: String,
+    fallback: bool,
+    capability: bool,
+}
+
+impl AttemptError {
+    fn new(message: String, fallback: bool) -> Self {
+        Self {
+            message,
+            fallback,
+            capability: false,
+        }
+    }
+
+    fn capability(message: String) -> Self {
+        Self {
+            message,
+            fallback: true,
+            capability: true,
+        }
+    }
+}
+
+fn transport_failure(err: &reqwest::Error, prefix: &str) -> AttemptError {
+    // A connection failure means the request never reached the provider, so
+    // another channel can safely be tried. A timeout is ambiguous: never retry.
+    AttemptError::new(format!("{prefix}：{err}"), err.is_connect())
+}
+
+fn http_failure(prefix: &str, code: u16, body: &str) -> AttemptError {
+    let message = format!("{prefix}返回 HTTP {code}：{}", tail(body.trim(), 900));
+    let lower = body.to_lowercase();
+    let keywords = [
+        "insufficient_quota",
+        "quota",
+        "rate limit",
+        "too many requests",
+        "billing",
+        "credit",
+        "balance",
+        "余额",
+        "额度",
+        "欠费",
+        "exceeded",
+        "context_length_exceeded",
+        "maximum context length",
+        "too many tokens",
+        "上下文",
+        "unauthorized",
+        "invalid api key",
+    ];
+    let fallback = matches!(code, 401 | 402 | 403 | 404 | 429)
+        || keywords.iter().any(|keyword| lower.contains(keyword));
+    AttemptError::new(message, fallback)
+}
+
+fn apply_sampling(body: &mut Value, config: &AiConfig) {
+    let reasoning = config
+        .reasoning_effort
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(effort) = reasoning {
+        body["reasoning_effort"] = json!(effort);
+    }
+    if config.send_temperature && reasoning.is_none_or(|value| value == "none") {
+        body["temperature"] = json!(config.temperature);
+    }
+    if let Some(max) = config.max_output_tokens {
+        body["max_tokens"] = json!(max);
+    }
+}
+
+/// Rough token estimate: CJK characters count as one token each, other
+/// non-whitespace characters as one token per four characters. Deliberately
+/// conservative so optional reference material never overflows the window.
+fn estimate_tokens(text: &str) -> usize {
+    let cjk = text.chars().filter(|ch| (*ch as u32) >= 0x2E80).count();
+    let ascii = text
+        .chars()
+        .filter(|ch| (*ch as u32) < 0x2E80 && !ch.is_whitespace())
+        .count();
+    cjk + ascii.div_ceil(4)
+}
+
+fn output_reserve(config: &AiConfig, context: u32) -> usize {
+    config
+        .max_output_tokens
+        .map(|value| value as usize)
+        .unwrap_or_else(|| ((context as usize) / 4).clamp(512, 4096))
+}
+
+fn truncate_chars_to_tokens(text: &str, budget: usize) -> String {
+    if estimate_tokens(text) <= budget {
+        return text.to_string();
+    }
+    let marker = "\n\n【已按上下文窗口上限截断，未展示的参考资料请勿猜测】";
+    let target = budget.saturating_sub(estimate_tokens(marker));
+    let mut out = String::new();
+    let mut used = 0usize;
+    let mut ascii_run = 0usize;
+    for ch in text.chars() {
+        let weight = if (ch as u32) >= 0x2E80 {
+            ascii_run = 0;
+            1
+        } else if ch.is_whitespace() {
+            0
+        } else {
+            ascii_run += 1;
+            usize::from(ascii_run % 4 == 1)
+        };
+        if used + weight > target {
+            break;
+        }
+        used += weight;
+        out.push(ch);
+    }
+    out.push_str(marker);
+    out
+}
+
+/// Fit the user message into the configured context window, keeping the
+/// system instructions intact and trimming the tail (reference material and
+/// inventory come last) when needed.
+fn fit_user_to_context(config: &AiConfig, system: &str, user: &str) -> String {
+    let Some(context) = config.context_tokens else {
+        return user.to_string();
+    };
+    let budget = (context as usize)
+        .saturating_sub(output_reserve(config, context))
+        .saturating_sub(estimate_tokens(system))
+        .saturating_sub(128);
+    truncate_chars_to_tokens(user, budget)
+}
+
+fn message_content_tokens(message: &Value) -> usize {
+    match message.get("content") {
+        Some(Value::String(text)) => estimate_tokens(text),
+        Some(Value::Array(parts)) => parts
+            .iter()
+            .map(|part| {
+                part.get("text")
+                    .and_then(Value::as_str)
+                    .map(estimate_tokens)
+                    .unwrap_or(0)
+            })
+            .sum(),
+        _ => 0,
+    }
+}
+
+/// Bound a tool-calling conversation to the context window by shrinking the
+/// content of older middle messages (message/tool_call pairing is preserved).
+fn fit_messages_to_context(config: &AiConfig, messages: &[Value]) -> Vec<Value> {
+    let Some(context) = config.context_tokens else {
+        return messages.to_vec();
+    };
+    let budget = (context as usize)
+        .saturating_sub(output_reserve(config, context))
+        .saturating_sub(256);
+    let total = |msgs: &[Value]| msgs.iter().map(message_content_tokens).sum::<usize>();
+    let mut out = messages.to_vec();
+    if total(&out) <= budget {
+        return out;
+    }
+    // Keep the system message and the newest message intact in the first pass;
+    // older middle messages (including tool results) are shrunk, never removed,
+    // so assistant/tool_call pairing stays valid.
+    let keep_from = out.len().saturating_sub(1);
+    for (index, message) in out.iter_mut().enumerate() {
+        if index == 0 || index >= keep_from {
+            continue;
+        }
+        let shrunk = message
+            .get("content")
+            .and_then(Value::as_str)
+            .map(|text| truncate_chars_to_tokens(text, 120));
+        if let (Some(text), Some(object)) = (shrunk, message.as_object_mut()) {
+            object.insert("content".into(), Value::String(text));
+        }
+    }
+    // Still over budget: trim the last message tail as a final safeguard.
+    if total(&out) > budget {
+        let used: usize = out
+            .iter()
+            .take(out.len().saturating_sub(1))
+            .map(message_content_tokens)
+            .sum();
+        let remaining = budget.saturating_sub(used);
+        if let Some(last) = out.last_mut() {
+            let shrunk = last
+                .get("content")
+                .and_then(Value::as_str)
+                .map(|text| truncate_chars_to_tokens(text, remaining));
+            if let (Some(text), Some(object)) = (shrunk, last.as_object_mut()) {
+                object.insert("content".into(), Value::String(text));
+            }
+        }
+    }
+    out
+}
+
 /// OpenAI-compatible Chat Completions body. Reasoning knobs vary between
 /// providers, so `reasoning_effort` is only sent when explicitly configured.
 /// Reasoning requests leave temperature out by default (many reasoning models
@@ -694,17 +1027,7 @@ fn openai_chat_body(config: &AiConfig, system: &str, user: &str) -> Value {
             {"role": "user", "content": user}
         ]
     });
-    let reasoning = config
-        .reasoning_effort
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty());
-    if let Some(effort) = reasoning {
-        body["reasoning_effort"] = json!(effort);
-    }
-    if config.send_temperature && reasoning.is_none_or(|value| value == "none") {
-        body["temperature"] = json!(config.temperature);
-    }
+    apply_sampling(&mut body, config);
     body
 }
 
@@ -798,6 +1121,12 @@ impl ReviewService {
     pub fn new(config: &AiConfig) -> Result<Self> {
         Ok(Self {
             inner: ScriptService::new(config)?,
+        })
+    }
+
+    pub fn from_candidates(candidates: &[ModelCandidate<AiConfig>]) -> Result<Self> {
+        Ok(Self {
+            inner: ScriptService::from_candidates(candidates)?,
         })
     }
 
@@ -1275,6 +1604,7 @@ fn system_prompt(policy: &PolicyConfig, extra_instructions: &str) -> String {
          10. 版式服务于内容，不凑类型。第一幕用 hook；compare 左边是错误理解，右边是修正结果，不能把两项并列事实标成错和对。visual_points 按说话顺序排列，尽量取口播中的原词。b_roll_query 仅填能在本地素材库查到的具体对象或动作，不写抽象风格词（若附了本地素材清单，以清单为准）。\n\
         10b. 每幕给 image_prompt：一句给生图/生视频模型看的镜头画面描述（主体、动作、环境，不超过 400 字），画面内不要出现文字、字幕、水印或软件截图；它只指导配图，不朗读、不显示。没有把握可留空字符串。\n\
         10c. 每幕给 source_refs：本幕口播若包含外部事实、数字、日期或引语，必须列出 sources 中支持它的条目序号（从 1 开始，如 [1]），并在 sources.note 写明支持哪一句；没有可核对来源就不要写这类主张，或明确标为“个人看法/假设”。source_refs 只表示作者标注依据，不等于已独立核实。\n\
+        10d. 可选的章节与导演标注（没有把握就整体省略，不要编造）：脚本顶层 chapters 给 4–8 个章节，id 用 c1、c2…，title 为 3–6 字的章节名；每幕可用 directing 标注：speaker 取 presenter（主讲）或 buddy（提问者，只用于一句简短的反问或质疑，全片 2–4 幕即可）、chapter 为所在章节 id、stage 为 2–6 个由程序绘制的讲解元素（kind 取 card、chip、app、label、arrow、check、gauge、stack、blob、monitor；text 不超过 10 字，用星号包住一个词表示高亮，如 *只做一次*；x、y 为 0–1 的位置，show_at 为它在整幕 0–1 的出现时机，元素应随口播逐个出现而不是一次全给）、shot 为这一幕若要生成视频时的镜头约定（shot_size 取 wide、medium_wide、medium、medium_close、close_up、extreme_close、insert、over_shoulder；camera 取 static、pan、tilt、push_in、pull_out、tracking、orbit、crane、rise、drop；action_beats 为按顺序发生的 1–4 个短动作；end_state 描述最后一帧，便于衔接下一幕）。舞台元素上的文字会原样显示，必须与旁白事实一致。\n\
          \n\
          【发布包装】\n\
          11. title 不超过 {max_title} 字，不欺骗，不堆关键词。description 用一两句点出具体看点，故事不剧透；tags 为 {min_tags}–{max_tags} 个，不带 #、不含空格，优先主题词而不是“热门、推荐”等泛词。\n\
@@ -1283,7 +1613,7 @@ fn system_prompt(policy: &PolicyConfig, extra_instructions: &str) -> String {
          14. {SAFE_ZONE_GUIDE} 新片布局（左上角为原点，单位为画面百分比）：{feed}\n\
          \n\
          只输出以下结构的 JSON（字段名必须一致，scenes 至少 4 个）：\n\
-         {{\"title\":\"…\",\"description\":\"…\",\"tags\":[\"…\",\"…\",\"…\"],\"cover\":{{\"eyebrow\":\"…\",\"title\":\"…\",\"subtitle\":\"…\"}},\"scenes\":[{{\"id\":\"S01\",\"headline\":\"…\",\"subheadline\":\"…\",\"narration\":\"…\",\"visual_kind\":\"hook\",\"visual_points\":[\"…\",\"…\"],\"b_roll_query\":\"…\",\"image_prompt\":\"…\",\"source_refs\":[1]}}],\"sources\":[{{\"title\":\"…\",\"url\":\"https://…\",\"note\":\"核对了什么\"}}],\"ai_generated\":true,\"language\":\"zh-CN\"}}\n\
+         {{\"title\":\"…\",\"description\":\"…\",\"tags\":[\"…\",\"…\",\"…\"],\"cover\":{{\"eyebrow\":\"…\",\"title\":\"…\",\"subtitle\":\"…\"}},\"scenes\":[{{\"id\":\"S01\",\"headline\":\"…\",\"subheadline\":\"…\",\"narration\":\"…\",\"visual_kind\":\"hook\",\"visual_points\":[\"…\",\"…\"],\"b_roll_query\":\"…\",\"image_prompt\":\"…\",\"source_refs\":[1],\"directing\":{{\"speaker\":\"presenter\",\"chapter\":\"c1\",\"stage\":[{{\"kind\":\"chip\",\"text\":\"*关键词*\",\"x\":0.1,\"y\":0.2,\"w\":0.5,\"show_at\":0.3}}]}}],\"chapters\":[{{\"id\":\"c1\",\"title\":\"章节名\"}}],\"sources\":[{{\"title\":\"…\",\"url\":\"https://…\",\"note\":\"核对了什么\"}}],\"ai_generated\":true,\"language\":\"zh-CN\"}}\n\
          输出前自检：开头 3 秒有没有留下的理由？每幕是否只有一个新信息？画面关键词是否能演出来且种类有变化？每个数字和来源是否真实？口播是否像人说话而不是念稿？{extra}",
         max_title = policy.max_title_chars,
         feed = json!(FEED),
@@ -1375,7 +1705,7 @@ fn offline_case(script: &mut Script, topic: &str, policy: &PolicyConfig) {
         id: String::new(), headline: headline.into(), subheadline: None, narration,
         visual_kind: Some(kind.into()), visual_asset: None, accent: None, b_roll_query: None,
         visual_points: points.into_iter().map(str::to_owned).collect(),
-        image_prompt: None, source_refs: Vec::new(),
+        image_prompt: None, source_refs: Vec::new(), directing: None,
     }).collect();
 }
 
@@ -1409,6 +1739,7 @@ fn attach_fixed_promo(script: &mut Script, brief: Option<&ScriptBrief>) -> Resul
         b_roll_query: None,
         image_prompt: None,
         source_refs: Vec::new(),
+        directing: None,
     });
     Ok(())
 }
@@ -1488,6 +1819,7 @@ fn builtin_editorial_script(
             b_roll_query: None,
             image_prompt: None,
             source_refs: Vec::new(),
+            directing: None,
         })
         .collect();
     if brief.promo_line.is_some() {
@@ -1503,9 +1835,11 @@ fn builtin_editorial_script(
             b_roll_query: None,
             image_prompt: None,
             source_refs: Vec::new(),
+            directing: None,
         });
     }
     Ok(Script {
+    chapters: Vec::new(),
         title: format!("{}：{}", brief.direction_name(), subject).chars().take(policy.max_title_chars.max(1)).collect(),
         description: format!("从《{subject}》出发，按{}方向拆解一次可复用的做法。不虚构事实与效果，判断与发布由人确认。", brief.direction_name()),
         tags, cover: CoverCopy { eyebrow: "离线提纲 · 待补正文".into(), title: subject, subtitle: eyebrow.into() },
@@ -1680,6 +2014,95 @@ mod tests {
         assert!(deterministic.get("temperature").is_none());
         config.send_temperature = true;
         assert_eq!(openai_chat_body(&config, "s", "u")["temperature"], 0.25);
+    }
+
+    #[test]
+    fn context_window_trims_optional_text_and_sends_max_tokens() {
+        let mut config = AiConfig::default();
+        assert!(openai_chat_body(&config, "s", "u").get("max_tokens").is_none());
+        config.context_tokens = Some(2048);
+        config.max_output_tokens = Some(512);
+        let body = openai_chat_body(&config, "s", "u");
+        assert_eq!(body["max_tokens"], 512);
+
+        let long_user = format!("指令\n{}", "参考".repeat(5000));
+        let fitted = fit_user_to_context(&config, "系统", &long_user);
+        assert!(fitted.contains("已按上下文窗口上限截断"));
+        assert!(estimate_tokens(&fitted) <= 2048 - 512 - estimate_tokens("系统"));
+        // Short input is untouched.
+        assert_eq!(fit_user_to_context(&config, "系统", "短输入"), "短输入");
+        // Tool-calling conversations shrink older middle messages instead of
+        // dropping them (which would break assistant/tool pairing).
+        let messages = vec![
+            json!({"role": "system", "content": "系统"}),
+            json!({"role": "user", "content": "目标".repeat(2000)}),
+            json!({"role": "assistant", "content": "中间".repeat(2000), "tool_calls": [{"id": "1", "type": "function", "function": {"name": "ping", "arguments": "{}"}}]}),
+            json!({"role": "tool", "tool_call_id": "1", "content": "结果".repeat(200)}),
+        ];
+        let fitted_messages = fit_messages_to_context(&config, &messages);
+        assert_eq!(fitted_messages.len(), 4);
+        assert!(fitted_messages[2]["content"].as_str().unwrap().contains("已按上下文窗口上限截断"));
+        assert!(fitted_messages[2].get("tool_calls").is_some());
+    }
+
+    #[test]
+    fn fallback_eligibility_only_covers_clear_refusals() {
+        assert!(http_failure("x", 402, "payment required").fallback);
+        assert!(http_failure("x", 429, "slow down").fallback);
+        assert!(http_failure("x", 400, r#"{"error":{"code":"context_length_exceeded"}}"#).fallback);
+        assert!(http_failure("x", 401, "bad key").fallback);
+        assert!(!http_failure("x", 500, "internal error").fallback);
+        assert!(!http_failure("x", 400, "content policy violation").fallback);
+    }
+
+    #[tokio::test]
+    async fn chat_falls_back_to_next_channel_on_quota_error() {
+        let key_a = "FRAMEFLOW_TEST_AI_FALLBACK_A";
+        let key_b = "FRAMEFLOW_TEST_AI_FALLBACK_B";
+        std::env::set_var(key_a, "key-a");
+        std::env::set_var(key_b, "key-b");
+        let (url_a, server_a) = spawn_probe_server(vec![(
+            429,
+            json!({"error": {"message": "insufficient_quota"}}).to_string(),
+        )])
+        .await;
+        let (url_b, server_b) = spawn_probe_server(vec![(
+            200,
+            json!({"choices": [{"message": {"role": "assistant", "content": "from-backup"}}]})
+                .to_string(),
+        )])
+        .await;
+        let mut cfg_a = probe_config(url_a, key_a);
+        cfg_a.model = "primary-model".into();
+        let mut cfg_b = probe_config(url_b, key_b);
+        cfg_b.model = "backup-model".into();
+        let candidates = vec![
+            ModelCandidate {
+                channel_id: "a".into(),
+                channel_name: "主渠道".into(),
+                config: cfg_a,
+            },
+            ModelCandidate {
+                channel_id: "b".into(),
+                channel_name: "备用渠道".into(),
+                config: cfg_b,
+            },
+        ];
+        let service = ScriptService::from_candidates(&candidates).unwrap();
+        let tools = vec![json!({"type": "function", "function": {"name": "ping", "parameters": {"type": "object"}}})];
+        let message = service
+            .chat_with_tools(&[json!({"role": "user", "content": "hi"})], &tools)
+            .await
+            .unwrap();
+        assert_eq!(message["content"], "from-backup");
+        let requests_a = server_a.await.unwrap();
+        let requests_b = server_b.await.unwrap();
+        assert_eq!(requests_a.len(), 1);
+        assert_eq!(requests_b.len(), 1);
+        assert_eq!(request_body(&requests_a[0])["model"], "primary-model");
+        assert_eq!(request_body(&requests_b[0])["model"], "backup-model");
+        std::env::remove_var(key_a);
+        std::env::remove_var(key_b);
     }
 
     // ---- 连接与工具调用探测（用户手动触发，最多两个极小请求） -----------------

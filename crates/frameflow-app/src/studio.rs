@@ -17,6 +17,7 @@ use frameflow_core::config::{
 };
 use frameflow_core::error::{FrameError, Result};
 use frameflow_core::models::{
+    TimedChapter,
     Account, Artifacts as ArtifactPaths, Asset, AssetFilter, AssetKind, AssetScope, Fingerprints,
     CreativeBrief, VideoGenre, GenerationInfo, HumanDecision, HumanReview, KnowledgeEntry, Project, Publication,
     PublishPlatform, PublishSnapshot, PublishStatus, QaCheck, QaReport, QaSeverity, ReviewState,
@@ -43,7 +44,10 @@ use std::sync::Arc;
 mod managed_publish;
 mod matching;
 mod recut;
+mod production;
 mod capabilities;
+mod channels;
+use production::RenderStageOutcome;
 use matching::bind_evidence;
 #[path = "settings.rs"]
 pub(crate) mod settings;
@@ -85,7 +89,13 @@ pub(crate) fn voice_script_hash(script: &Script) -> Result<String> {
     let spoken: Vec<Value> = script
         .scenes
         .iter()
-        .map(|scene| json!({"id": scene.id, "narration": scene.narration.trim()}))
+        .map(|scene| {
+            if scene.directing.as_ref().is_some_and(|d| d.buddy_speaks()) {
+                json!({"id": scene.id, "narration": scene.narration.trim(), "speaker": "buddy"})
+            } else {
+                json!({"id": scene.id, "narration": scene.narration.trim()})
+            }
+        })
         .collect();
     stable_json_hash(&spoken)
 }
@@ -115,7 +125,39 @@ fn refresh_timeline_presentation(timeline: &mut Timeline, script: &Script) {
         timed.visual_kind = scene.visual_kind.clone();
         timed.visual_points = scene.visual_points.clone();
         timed.b_roll_query = scene.b_roll_query.clone();
+        timed.directing = scene.directing.clone();
     }
+    timeline.chapters = time_chapters(script, &timeline.scenes);
+}
+
+/// Chapter spans follow the real narration: a chapter starts with its first
+/// scene and ends where the next chapter (or the film) starts.
+fn time_chapters(script: &Script, scenes: &[TimedScene]) -> Vec<TimedChapter> {
+    let mut out: Vec<TimedChapter> = Vec::new();
+    for (position, chapter) in script.chapters.iter().enumerate() {
+        let Some(first) = scenes
+            .iter()
+            .position(|timed| timed.directing.as_ref().and_then(|d| d.chapter.as_deref()) == Some(chapter.id.as_str()))
+        else {
+            continue;
+        };
+        let next = script.chapters[position + 1..]
+            .iter()
+            .filter_map(|later| {
+                scenes
+                    .iter()
+                    .position(|timed| timed.directing.as_ref().and_then(|d| d.chapter.as_deref()) == Some(later.id.as_str()))
+            })
+            .filter(|at| *at > first)
+            .min();
+        let end = next.unwrap_or(scenes.len());
+        let start_sec = scenes[first].start_sec;
+        let end_sec = scenes.get(end).map(|timed| timed.start_sec).unwrap_or_else(|| scenes[end - 1].end_sec);
+        if end_sec > start_sec {
+            out.push(TimedChapter { id: chapter.id.clone(), title: chapter.title.clone(), start_sec, end_sec });
+        }
+    }
+    out
 }
 
 /// Clear everything derived from the rendered picture (and its review) while
@@ -229,6 +271,9 @@ pub struct StudioService {
     /// Generation jobs whose worker is executing in this process right now.
     /// Prevents two workers from polling/downloading the same job at once.
     pub(crate) generation_runs: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// Agent-team orchestration activity per project in this process right now
+    /// (transient; never persisted so a restart cannot fake a live worker).
+    pub(crate) team_runs: std::sync::Mutex<HashMap<String, crate::team::TeamActivity>>,
 }
 
 impl StudioService {
@@ -270,6 +315,7 @@ impl StudioService {
             tikhub_inflight: tokio::sync::Mutex::new(HashMap::new()),
             mandate_runs: std::sync::Mutex::new(HashMap::new()),
             generation_runs: std::sync::Mutex::new(std::collections::HashSet::new()),
+            team_runs: std::sync::Mutex::new(HashMap::new()),
         };
         service.sync_configured_accounts()?;
         Ok(service)
@@ -933,7 +979,7 @@ impl StudioService {
         let rewriting = revision.is_some();
         let mut project = self.load_project(id)?;
         let cfg = self.cfg();
-        let service = ScriptService::new(&cfg.ai)?;
+        let service = ScriptService::from_candidates(&cfg.ai_candidates())?;
         // A rejected-script rewrite is a fresh AI proposal: an old project
         // that never recorded a direction may adopt the account's currently
         // allowed direction instead of being blocked forever. Normal
@@ -1223,16 +1269,36 @@ impl StudioService {
     /// script is still at the revision the user clicked "generate" on. The
     /// narration did not change, so the voice track and timeline are kept;
     /// only picture-derived artifacts and the review are invalidated.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn bind_scene_visual(
         &self,
         project_id: &str,
         scene_id: &str,
         asset_id: &str,
         expected_revision: &str,
+        scene_guard: Option<(&str, Option<&str>)>,
     ) -> Result<bool> {
         let _writer = self.project_writer(project_id, true)?;
         let mut project = self.load_project(project_id)?;
-        if project.content_revision()? != expected_revision {
+        let revision_ok = project.content_revision()? == expected_revision;
+        // A job can finish minutes after it started. Other scenes being bound,
+        // QA or review updates must not strand its result in the library, so a
+        // job also carries a guard of just this scene's narration and picture
+        // binding. If that changed, the result no longer belongs here.
+        let scene_unchanged = |script: &Script| -> bool {
+            let Some((narration, visual_asset)) = scene_guard else {
+                return false;
+            };
+            script
+                .scenes
+                .iter()
+                .find(|scene| scene.id == scene_id)
+                .is_some_and(|scene| {
+                    scene.narration.trim() == narration.trim()
+                        && scene.visual_asset.as_deref() == visual_asset
+                })
+        };
+        if !revision_ok && !project.script.as_ref().is_some_and(scene_unchanged) {
             return Ok(false);
         }
         let Some(script) = project.script.as_mut() else {
@@ -1267,290 +1333,26 @@ impl StudioService {
     }
 
     pub(crate) async fn produce_locked(&self, id: &str, force: bool) -> Result<ProduceReport> {
-        let mut project = self.load_project(id)?;
-        // Hold one snapshot across synthesis and rendering so a concurrent
-        // settings change cannot poison the cache fingerprints of this run.
-        let (cfg, media) = self
-            .live
-            .read()
-            .unwrap_or_else(|err| err.into_inner())
-            .clone();
-        media.ffmpeg_version().map_err(|_| {
+        let project = self.load_project(id)?;
+        self.media().ffmpeg_version().map_err(|_| {
             FrameError::Capability("视频引擎不可用，请先在「诊断」修复 FFmpeg / FFprobe。".into())
         })?;
         // "制作" is one explicit step in the four-phase flow. If the project
         // has no script yet, generating it is part of production, not creation.
         if project.script.is_none() {
-            project = self
-                .generate_locked(id)
+            self.generate_locked(id)
                 .await
                 .map_err(|err| FrameError::External(format!("制作阶段生成脚本失败：{err}")))?;
         }
-        let script = project
-            .script
-            .clone()
-            .ok_or_else(|| FrameError::Conflict("项目还没有脚本，请先生成或导入脚本。".into()))?;
-        self.editorial_ready(&project)?;
-        // A production attempt always invalidates previous review decisions on
-        // the current version. Keep only the feedback history so the operator
-        // can still see which rejection a rework answered.
-        project.review = review_after_content_change(&project.review);
-        validate_script(&script, &cfg.policy)?;
-        self.validate_asset_references(
-            &project.id,
-            &project.target_account_ids,
-            &script,
-            project.style.bgm_asset_id.as_deref(),
-        )?;
-        let directory = self.project_directory(id)?;
-        let script_hash = stable_json_hash(&script)?;
-        // Voice identity covers only what is actually spoken. Title, cover,
-        // visual binding and other presentation edits must not re-synthesize
-        // (and re-pay for) the whole narration.
-        let voice_text_hash = voice_script_hash(&script)?;
-        let voice_fp = stable_json_hash(&voice_fingerprint_input(
-            &voice_text_hash,
-            &cfg.tts,
-            project.style.fps,
-        ))?;
-        let voice_path = directory.join("audio").join("voice.wav");
-        let viseme_path = directory.join("audio").join("visemes.json");
-        let voice_cache_ok = project
-            .timeline
-            .as_ref()
-            .map(|timeline| {
-                timeline.voice_fingerprint == voice_fp
-                    && timeline.script_hash == voice_text_hash
-                    && timeline.fps == project.style.fps
-                    && timeline.width == project.style.width
-                    && timeline.height == project.style.height
-            })
-            .unwrap_or(false)
-            && project.fingerprints.voice.as_deref() == Some(voice_fp.as_str())
-            && voice_path.is_file()
-            && voice_cache_sidecar_ready(cfg.tts.provider, &viseme_path);
-        let voice_reused = !force && voice_cache_ok;
-        if !voice_reused {
-            let mut timeline = if cfg.tts.provider == TtsProviderKind::Jianying {
-                self.assemble_jianying_production_timeline(
-                    &project,
-                    &script,
-                    // Jianying production jobs are registered under the full
-                    // script hash (one confirmation per scene); keep that key
-                    // for lookup, then store the narration-only hash below.
-                    &script_hash,
-                    &voice_fp,
-                    &cfg.tts,
-                    &media,
-                )?
-            } else {
-                self.synthesize_voice(&project, &script, &voice_text_hash, &voice_fp, &cfg.tts, &media)
-                    .await?
-            };
-            timeline.script_hash = voice_text_hash.clone();
-            project.timeline = Some(timeline);
-            project.artifacts = ArtifactPaths {
-                voice: Some("audio/voice.wav".into()),
-                ..ArtifactPaths::default()
-            };
-            project.qa = None;
-            project.stage = Stage::Voiced;
-            project.fingerprints = Fingerprints {
-                voice: Some(voice_fp.clone()),
-                render: None,
-            };
-            self.save_project(&mut project)?;
-            self.store.audit(
-                "voice.synthesized",
-                "project",
-                id,
-                json!({"provider": cfg.tts.provider}),
-            )?;
-        }
-
-        let mut timeline = project
-            .timeline
-            .clone()
-            .ok_or_else(|| FrameError::Conflict("缺少配音时间轴，请重新执行制作。".into()))?;
-        if timeline.script_hash != voice_text_hash {
-            return Err(FrameError::Conflict(
-                "时间轴与当前脚本不一致，请重新执行制作以刷新配音。".into(),
-            ));
-        }
-        // The cached timeline still carries the previous scene presentation.
-        // Refresh headline/visual fields from the current script; timings and
-        // subtitle cues stay valid because the narration did not change.
-        refresh_timeline_presentation(&mut timeline, &script);
-        if !voice_path.is_file() {
-            return Err(FrameError::Conflict(
-                "配音文件不存在，请使用 --force 重新生成配音。".into(),
-            ));
-        }
-        let (assets, clips) = self.resolve_scene_assets(&project, &timeline)?;
-        let asset_credits = self.resolve_asset_credits(&timeline)?;
-        // AI-generated clips are looped by the renderer to fill their scene;
-        // manually supplied footage keeps the trim-then-hold behaviour.
-        let ai_clips: HashSet<String> = clips
-            .iter()
-            .filter(|id| {
-                self.store
-                    .get_asset(id)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|asset| asset.tags.iter().any(|tag| tag == "AI生成"))
-            })
-            .cloned()
-            .collect();
-        let bgm = self.resolve_bgm(&project)?;
-        let edit = project.creative.as_ref().and_then(|b| b.edit_style);
-        let presenter = project.creative.as_ref().and_then(|b| b.presenter);
-        let fast = edit.is_some_and(|style| style.fast());
-        let mut picture = timeline.clone();
-        if fast {
-            self.cut_visuals(&mut picture, &clips, true, edit.is_some_and(|style| style.spoken()))?;
-        }
-        let mut render_inputs = json!({
-            "version": RENDERER_FINGERPRINT_VERSION,
-            "script_hash": &script_hash,
-            "voice_fingerprint": &voice_fp,
-            "style": &project.style,
-            "video": &cfg.video,
-            "bgm": &project.style.bgm_asset_id,
-            "asset_credits": &asset_credits,
-        });
-        if fast {
-            render_inputs["fast_cut_v1"] = json!(&picture.scenes);
-        }
-        if let Some(kind) = presenter {
-            render_inputs["presenter_v1"] = json!(kind);
-        }
-        // A mascot hosts the shot; overwriting every scene with visual_kind
-        // "spoken" would hide that direction from QA (and turn the host into
-        // the default spotlight pose). Keep the presenter's own visual kinds.
-        if edit.is_some_and(|style| style.spoken())
-            && presenter != Some(frameflow_core::models::PresenterKind::Mascot)
-        {
-            recut::spoken_picture(&mut picture, fast);
-            render_inputs["spoken_v2"] = json!(&picture.subtitles);
-        }
-        let render_fp = stable_json_hash(&render_inputs)?;
-        let render_fp = format!("{}{}", frameflow_core::layout::RENDER_PREFIX, render_fp);
-        let video_path = directory.join("renders").join("video.mp4");
-        let video_cache_ok = project.fingerprints.render.as_deref() == Some(render_fp.as_str())
-            && project.artifacts.video.is_some()
-            && video_path.is_file()
-            && project.qa.as_ref().and_then(|qa| qa.inspected_sha256.as_ref()).is_some_and(|hash| {
-                sha256_file(&video_path).is_ok_and(|actual| &actual == hash)
-            });
-        tracing::debug!(
-            project = %id,
-            current_fingerprint = %render_fp,
-            stored_fingerprint = ?project.fingerprints.render,
-            has_video_artifact = project.artifacts.video.is_some(),
-            has_qa = project.qa.is_some(),
-            video_exists = video_path.is_file(),
-            cache_ok = video_cache_ok,
-            "checking render cache"
-        );
-        let video_reused = !force && video_cache_ok;
-        if !video_reused {
-            fs::create_dir_all(directory.join("renders"))?;
-            let report = media.render_video(&RenderVideoJob {
-                project: &project,
-                timeline: &picture,
-                output: &video_path,
-                voice_wav: &voice_path,
-                bgm: bgm.as_deref(),
-                assets: &assets,
-                asset_credits: &asset_credits,
-                clips: &clips,
-                ai_clips: &ai_clips,
-                video: &cfg.video,
-            })?;
-            let cover_path = directory.join("cover.png");
-            media.render_cover(&project, &cfg.video, &cover_path)?;
-            write_srt(&timeline, &directory.join("subtitles.srt"))?;
-            project.artifacts.video = Some("renders/video.mp4".into());
-            project.artifacts.cover = Some("cover.png".into());
-            project.artifacts.subtitles = Some("subtitles.srt".into());
-            project.artifacts.package = None;
-            let inspected = sha256_file(&video_path)?;
-            let mut signal_checks = media.inspect_cut(&video_path, &timeline,
-                cfg.tts.provider == TtsProviderKind::Silence && bgm.is_none())?;
-            // Muted narration with a silent music bed can be deliberate. Still
-            // surface the measured level, but do not reject this preview.
-            if cfg.tts.provider == TtsProviderKind::Silence && bgm.is_some() && report.video.audio_codec.is_some() {
-                for c in signal_checks.iter_mut().filter(|c| c.id == "cut_audio" && !c.passed) {
-                    c.severity = QaSeverity::Warning;
-                    c.detail.push_str(" 当前选择了静音旁白，请确认配乐是否符合预期。");
-                }
-            }
-            let spans = visual_spans(&picture.scenes, &clips, &ai_clips, &self.clip_lengths(&clips)?, presenter);
-            let frozen: f64 = spans.iter().filter(|s| s.kind == "freeze").map(|s| s.end_sec - s.start_sec).sum();
-            if frozen >= 1.5 {
-                signal_checks.push(QaCheck {
-                    id: "clip_hold".into(), label: "素材尾帧停留".into(), passed: false,
-                    severity: QaSeverity::Warning,
-                    detail: format!("按素材时长估计，约 {frozen:.1} 秒使用末帧定格。请补充对应动作的素材，或试剪后回看。"),
-                });
-            }
-            let looped: f64 = spans.iter().filter(|s| s.kind == "video_loop").map(|s| s.end_sec - s.start_sec).sum();
-            if looped > 0.5 {
-                signal_checks.push(QaCheck {
-                    id: "ai_clip_loop".into(), label: "AI 视频循环使用".into(), passed: true,
-                    severity: QaSeverity::Info,
-                    detail: format!("约 {looped:.1} 秒由 AI 生成视频循环补齐（不再定格末帧）。请回看循环接缝是否自然；如明显，可在分镜里缩短这一幕或重新生成更长的镜头。"),
-                });
-            }
-            if presenter == Some(frameflow_core::models::PresenterKind::Mascot) {
-                let mascot_secs: f64 = spans.iter().filter(|s| s.kind == "mascot")
-                    .map(|s| s.end_sec - s.start_sec).sum();
-                let viseme_events = viseme_event_count(&directory.join("audio").join("visemes.json"));
-                let mouth_detail = if viseme_events > 0 {
-                    format!("嘴型优先跟随实际旁白音量与 Windows TTS Viseme 口型事件（{viseme_events} 个），缺失事件时回退音量/亮度估计")
-                } else {
-                    "嘴型由实际旁白音量与声音亮度估计驱动（本次未提供 TTS 口型事件）".to_string()
-                };
-                signal_checks.push(QaCheck {
-                    id: "mascot_voice".into(), label: "角色讲解".into(), passed: true,
-                    severity: QaSeverity::Info,
-                    detail: if mascot_secs > 0.0 {
-                        format!("角色讲解约 {mascot_secs:.1} 秒：{mouth_detail}；芽芽与小豆同屏，眨眼、手势与轻柔音效随分镜变化。原创程序角色，不是生成式 AI 视频或真人。")
-                    } else {
-                        "已选择角色讲解，但各镜头均已有图片或视频素材，沿用素材画面。".into()
-                    },
-                });
-            }
-            let mut qa = evaluate_qa(
-                &project,
-                &script,
-                &timeline,
-                &picture,
-                &report.video,
-                &cfg.policy,
-                &directory,
-                inspected,
-                signal_checks,
-            )?;
-            qa.visual_spans = spans;
-            project.qa = Some(qa);
-            project.stage = Stage::Rendered;
-            project.fingerprints.voice = Some(voice_fp.clone());
-            project.fingerprints.render = Some(render_fp.clone());
-            self.save_project(&mut project)?;
-            self.store.audit(
-                "video.rendered",
-                "project",
-                id,
-                json!({"qa_passed": project.qa.as_ref().map(|qa| qa.passed).unwrap_or(false), "video": &report.video}),
-            )?;
-        }
-        let qa_passed = project.qa.as_ref().map(|qa| qa.passed).unwrap_or(false);
-        let mut package_created = false;
-        if qa_passed {
-            self.write_package(&mut project, &script, &timeline)?;
-            package_created = true;
-        }
+        let voice = self.voice_stage_locked(id, force).await?;
+        let voice_reused = voice.reused;
+        let rendered = self.render_stage_locked(id, force).await?;
+        let RenderStageOutcome {
+            mut project,
+            qa_passed,
+            video_reused,
+            package_created,
+        } = rendered;
         let mut message = if qa_passed {
             "成片与交付包已就绪。".to_string()
         } else {
@@ -1661,7 +1463,7 @@ impl StudioService {
         }
         let hash = self.review_subject_hash(&project)?;
         let cfg = self.cfg();
-        let service = ReviewService::new(&cfg.ai)?;
+        let service = ReviewService::from_candidates(&cfg.ai_candidates())?;
         // Tell the reviewer what kind of material each scene actually binds
         // (AI-generated image/video, locally registered footage, ...), so it
         // can flag "claims real footage but only binds generated art".
@@ -1898,6 +1700,7 @@ impl StudioService {
                 visual_kind: scene.visual_kind.clone(),
                 visual_points: scene.visual_points.clone(),
                 b_roll_query: scene.b_roll_query.clone(),
+                directing: scene.directing.clone(),
                 start_sec: start,
                 end_sec: end,
                 speech_end_sec: speech_end,
@@ -1911,6 +1714,7 @@ impl StudioService {
         let voice_path = directory.join("audio").join("voice.wav");
         media.write_wav(&voice_path, &combined_pcm)?;
         Ok(Timeline {
+        chapters: time_chapters(script, &timed_scenes),
             duration_sec: cursor_frames as f64 / fps,
             width: project.style.width,
             height: project.style.height,
@@ -1930,6 +1734,7 @@ impl StudioService {
         script_hash: &str,
         voice_fp: &str,
         config: &frameflow_core::config::TtsConfig,
+        candidates: &[frameflow_core::config::ModelCandidate<frameflow_core::config::TtsConfig>],
         media: &MediaEngine,
     ) -> Result<Timeline> {
         let directory = self.project_directory(&project.id)?;
@@ -1938,7 +1743,7 @@ impl StudioService {
             fs::remove_dir_all(&raw_dir)?;
         }
         fs::create_dir_all(&raw_dir)?;
-        let tts = TtsService::new(config)?;
+        let tts = TtsService::from_candidates(candidates)?;
         let fps = project.style.fps.max(1) as f64;
         let trailing = config.trailing_silence_ms as f64 / 1000.0;
         let min_scene = config.min_scene_secs.clamp(0.5, 30.0) as f64;
@@ -1950,10 +1755,11 @@ impl StudioService {
         for (index, scene) in script.scenes.iter().enumerate() {
             let raw_path = raw_dir.join(format!("scene-{index:02}.audio"));
             let scene_viseme_path = raw_dir.join(format!("scene-{index:02}.visemes.json"));
+            let buddy_speaks = scene.directing.as_ref().is_some_and(|d| d.buddy_speaks());
+            let partner_voice = if buddy_speaks { config.partner_voice.as_deref() } else { None };
             if config.provider == TtsProviderKind::Jianying {
-                let preferred = config
-                    .voice
-                    .as_deref()
+                let preferred = partner_voice
+                    .or(config.voice.as_deref())
                     .filter(|v| !v.trim().is_empty() && *v != "自动选择");
                 frameflow_adapters::jianying_tts::synthesize_voice(
                     &self.cfg().jianying,
@@ -1966,11 +1772,37 @@ impl StudioService {
                     FrameError::External(format!("分镜 {} 剪映配音失败：{err}", scene.id))
                 })?;
             } else {
-                tts.synthesize_to_file_with_visemes(&scene.narration, &raw_path, Some(&scene_viseme_path))
-                    .await
-                    .map_err(|err| {
-                        FrameError::External(format!("分镜 {} 配音失败：{err}", scene.id))
-                    })?;
+                let spoken = if partner_voice.is_some() {
+                    // The companion asks with its own voice. An unusable voice
+                    // name must not stop production: this one scene falls back
+                    // to the narrator and the substitution is logged.
+                    let mut partner = config
+                        .clone()
+                        .clone();
+                    partner.voice = partner_voice.map(str::to_string);
+                    match TtsService::new(&partner) {
+                        Ok(partner) => {
+                            match partner
+                                .synthesize_to_file_with_visemes(&scene.narration, &raw_path, Some(&scene_viseme_path))
+                                .await
+                            {
+                                Ok(()) => Ok(()),
+                                Err(err) => {
+                                    tracing::warn!(scene = %scene.id, voice = partner_voice.unwrap_or(""), error = %err, "提问角色音色不可用，本幕改用主讲音色");
+                                    tts.synthesize_to_file_with_visemes(&scene.narration, &raw_path, Some(&scene_viseme_path))
+                                        .await
+                                }
+                            }
+                        }
+                        Err(err) => Err(err),
+                    }
+                } else {
+                    tts.synthesize_to_file_with_visemes(&scene.narration, &raw_path, Some(&scene_viseme_path))
+                        .await
+                };
+                spoken.map_err(|err| {
+                    FrameError::External(format!("分镜 {} 配音失败：{err}", scene.id))
+                })?;
             }
             let pcm = media.normalize_pcm(&raw_path).map_err(|err| {
                 FrameError::External(format!("分镜 {} 音轨解码失败：{err}", scene.id))
@@ -2067,6 +1899,7 @@ impl StudioService {
                 visual_kind: scene.visual_kind.clone(),
                 visual_points: scene.visual_points.clone(),
                 b_roll_query: scene.b_roll_query.clone(),
+                directing: scene.directing.clone(),
                 start_sec: start,
                 end_sec: end,
                 speech_end_sec: speech_end,
@@ -2096,6 +1929,7 @@ impl StudioService {
         }
         let _ = fs::remove_dir_all(&raw_dir);
         Ok(Timeline {
+        chapters: time_chapters(script, &timed_scenes),
             duration_sec: cursor_frames as f64 / fps,
             width: project.style.width,
             height: project.style.height,
@@ -4372,6 +4206,7 @@ fn persisted_script(script: &mut Script, brief: Option<&frameflow_core::editoria
                 b_roll_query: None,
                 image_prompt: None,
                 source_refs: Vec::new(),
+                directing: None,
             });
         }
     }
@@ -5292,7 +5127,7 @@ mod visual_direction_tests {
     use frameflow_core::models::TimedScene;
 
     fn scene(kind: &str) -> TimedScene {
-        TimedScene { id: String::new(), index: 0, headline: String::new(), subheadline: None, narration: String::new(), visual_asset: None, accent: None, visual_kind: Some(kind.into()), visual_points: vec![], b_roll_query: None, start_sec: 0.0, end_sec: 1.0, speech_end_sec: 1.0, duration_sec: 1.0 }
+        TimedScene { id: String::new(), index: 0, headline: String::new(), subheadline: None, narration: String::new(), visual_asset: None, accent: None, visual_kind: Some(kind.into()), visual_points: vec![], b_roll_query: None, start_sec: 0.0, end_sec: 1.0, speech_end_sec: 1.0, duration_sec: 1.0, directing: None }
     }
 
     #[test]

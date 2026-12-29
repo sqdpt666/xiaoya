@@ -18,10 +18,12 @@ JS_MODULES = [
     "account_login.js",
     "data.js",
     "team.js",
+    "agents.js",
     "studio_recovery.js",
     "interest_cards.js",
     "content_projects.js",
     "capabilities.js",
+    "channels_ui.js",
     "update.js",
 ]
 
@@ -34,6 +36,7 @@ CSS_MODULES = [
     "data.css",
     "login.css",
     "team.css",
+    "agents.css",
     "studio_recovery.css",
     "polish.css",
     "interest_cards.css",

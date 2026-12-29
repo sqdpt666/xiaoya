@@ -1,73 +1,73 @@
 # ─────────────────────────────────────────────────────────────
-# 本地运行 / 个人数据 / 构建缓存（绝不进入公开仓库）
+# 小芽（FrameFlow）仓库忽略规则
+# 原则：本地运行数据、用户隐私、临时产物与内部资料不进入公开仓库；
+#       源码、公开文档、公开脚本与打包所需文件保持可跟踪。
 # ─────────────────────────────────────────────────────────────
+
+# ── 1. 构建产物 / 依赖 / 工具链（可重新生成，不提交） ────────────
 /target/
 **/target/
+/dist/
 /.tools/
-/.research/
-/.dsh-acl-recovery/
 /.cargo/
-/.secrets/
+/crates/frameflow-desktop/gen/
+node_modules/
+/vendor/
+
+# ── 2. 本地运行工作区 / 应用数据（项目、素材、成片、账号缓存） ──
 /config.toml
 /data/
 /projects/
 /assets/
 /demo-workspace/
-/dist/
-
-# 本机工作区可能包含用户素材、项目数据库、导出成片与账号缓存
-*.db
-*.db-shm
-*.db-wal
-*.sqlite
-*.sqlite3
+/.secrets/
 *.wdm/
 *_workspace/
 frameflow-workspace/
 xiaoya-capability-smoke-*/
 
-# ─────────────────────────────────────────────────────────────
-# 文档：公开白名单（其余内部记录、截图、证据、调研稿不发布）
-# ─────────────────────────────────────────────────────────────
-/docs/*
-!/docs/UPDATES.md
-!/docs/CAPABILITY_HUB.md
-!/docs/CONFIGURATION.md
-!/docs/architecture.md
-!/docs/SCRIPT_FORMAT.md
-!/docs/THIRD_PARTY.md
-!/docs/INTEREST_CARDS.md
-!/docs/DESKTOP_MCP_MIGRATION.md
+# 工作区数据库（项目、账号、发布记录等本机数据）
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
 
-# ─────────────────────────────────────────────────────────────
-# 脚本：公开白名单（内部验收脚本依赖本地夹具，不随源码发布）
-# ─────────────────────────────────────────────────────────────
-/scripts/*
-!/scripts/build_ui.py
-!/scripts/third_party_notices.py
-!/scripts/make_update_manifest.py
-
-# ─────────────────────────────────────────────────────────────
-# 自动生成文件 / 依赖 / 编辑器
-# ─────────────────────────────────────────────────────────────
-/crates/frameflow-desktop/gen/
+# ── 3. 临时文件 / 日志 / 缓存 / 编辑器与工具的本机状态 ──────────
+# 调研与验收产物（日志、截图、录屏、证据、测试工作区，可能含本机路径）
+/.research/
+/.dsh-acl-recovery/
+# 编辑器 / AI 工具的本机缓存与工作区状态
+/.claude/
+/.impeccable/
+/.openidea/
+.idea/
+.vscode/
+# Python 缓存
 __pycache__/
 *.py[cod]
-node_modules/
-/vendor/
+.pytest_cache/
+.ruff_cache/
+# 临时、备份、交换与调试文件
 *.tmp
+*.tmp.*
+*.temp
 *.log
 *.bak
 *.orig
 *.swp
+*.swo
+*~
+*.pid
+*.pdb
+*.dmp
+# 操作系统生成的垃圾文件
 .DS_Store
 Thumbs.db
-.idea/
-.vscode/
+desktop.ini
 
-# ─────────────────────────────────────────────────────────────
-# 密钥、环境变量、更新签名与本地配置（安全红线）
-# ─────────────────────────────────────────────────────────────
+# ── 4. 隐私与内部资料（仅保留公开白名单） ────────────────────────
+# 密钥、环境变量、证书、更新签名与本地凭据目录
 .env
 .env.*
 !.env.example
@@ -80,3 +80,22 @@ Thumbs.db
 !.github/workflows/release.yml
 secrets/
 private/
+# 本地参考素材与视频（可能含未公开内容或第三方版权素材）
+/资源/
+
+# 文档：仅以下 8 篇公开，其余内部记录、截图、证据、调研稿不发布
+/docs/*
+!/docs/UPDATES.md
+!/docs/CAPABILITY_HUB.md
+!/docs/CONFIGURATION.md
+!/docs/architecture.md
+!/docs/SCRIPT_FORMAT.md
+!/docs/THIRD_PARTY.md
+!/docs/INTEREST_CARDS.md
+!/docs/DESKTOP_MCP_MIGRATION.md
+
+# 脚本：仅以下 3 个公开，其余内部验收脚本依赖本地夹具，不随源码发布
+/scripts/*
+!/scripts/build_ui.py
+!/scripts/third_party_notices.py
+!/scripts/make_update_manifest.py

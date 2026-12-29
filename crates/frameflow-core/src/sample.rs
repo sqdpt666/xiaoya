@@ -4,6 +4,7 @@ use crate::models::{CoverCopy, Scene, Script};
 /// external claims, so it is safe to render and inspect offline.
 pub fn sample_script() -> Script {
     Script {
+    chapters: Vec::new(),
         title: "视频自动出片，不靠某个智能体".into(),
         description: "每次换一个智能体，整套视频流程就要重搭一遍。\n① 先定稿，再配音，时间轴跟着真实声音走\n② 用统一的画面引擎出片，不靠反复抽卡\n③ 发布前做质量检查，把重复环节交给流水线\n这条视频本身，就是一条流水线的产物。".into(),
         tags: vec!["AI工具".into(), "视频创作".into(), "效率提升".into()],
@@ -25,6 +26,7 @@ pub fn sample_script() -> Script {
                 b_roll_query: Some("ai workflow diagram".into()),
                 image_prompt: None,
                 source_refs: Vec::new(),
+                directing: None,
             },
             Scene {
                 id: "S02".into(),
@@ -38,6 +40,7 @@ pub fn sample_script() -> Script {
                 b_roll_query: None,
                 image_prompt: None,
                 source_refs: Vec::new(),
+                directing: None,
             },
             Scene {
                 id: "S03".into(),
@@ -51,6 +54,7 @@ pub fn sample_script() -> Script {
                 b_roll_query: None,
                 image_prompt: None,
                 source_refs: Vec::new(),
+                directing: None,
             },
             Scene {
                 id: "S04".into(),
@@ -64,6 +68,7 @@ pub fn sample_script() -> Script {
                 b_roll_query: None,
                 image_prompt: None,
                 source_refs: Vec::new(),
+                directing: None,
             },
             Scene {
                 id: "S05".into(),
@@ -77,6 +82,7 @@ pub fn sample_script() -> Script {
                 b_roll_query: None,
                 image_prompt: None,
                 source_refs: Vec::new(),
+                directing: None,
             },
         ],
         sources: Vec::new(),

@@ -300,6 +300,10 @@ struct SceneRender {
     demo: Option<DemoShot>,
     credit: Option<String>,
     beat_times: Vec<f32>,
+    /// Director's notes (stage objects, speaker) for presenter scenes.
+    directing: Option<frameflow_core::models::SceneDirection>,
+    headline: String,
+    chapters: Vec<frameflow_core::models::TimedChapter>,
 }
 
 struct Pill {
@@ -922,6 +926,9 @@ pub(crate) fn prepare_video(job: &RenderVideoJob<'_>) -> Result<VideoRenderer> {
             orbs,
             demo,
             credit: visual.and_then(|id| job.asset_credits.get(id)).cloned(),
+            directing: timed.directing.clone(),
+            headline: timed.headline.clone(),
+            chapters: job.timeline.chapters.clone(),
         });
     }
 
@@ -1100,6 +1107,7 @@ fn draw_scene(
         mascot::draw(
             geom, engine, scene, presenter, time, local_t, duration, pill, mouth, canvas,
         );
+        draw_chapter_bar(engine, geom, scene, time as f64, canvas);
         return;
     }
 
@@ -1133,6 +1141,7 @@ fn draw_scene(
                     label(&line.text,left,baseline,block.px,block.weight,1.);
                 }
             }
+            draw_chapter_bar(engine, geom, scene, time as f64, canvas);
             return;
         }
         Backdrop::Plate(plate) => {
@@ -1217,10 +1226,90 @@ fn draw_scene(
             );
         }
     }
+    draw_chapter_bar(engine, geom, scene, time as f64, canvas);
     // Stable captions: no fade through black at cue boundaries, no excursion
     // below the reserved feed rectangle, including the first and last frames.
     if let Some(pill) = pill {
         draw_caption_pill(engine, geom, scene, pill, canvas);
+    }
+}
+
+/// Chapter progress along the top edge: finished chapters are dim, the
+/// active one fills with the accent colour as its narration plays, and its
+/// short title stays readable. Nothing is drawn without a chapter outline.
+fn draw_chapter_bar(
+    engine: &mut TextEngine,
+    geom: &Geometry,
+    scene: &SceneRender,
+    time: f64,
+    canvas: &mut Pixmap,
+) {
+    let chapters = &scene.chapters;
+    if chapters.is_empty() {
+        return;
+    }
+    let p = &scene.palette;
+    let u = geom.u;
+    let (top, bottom) = (geom.disclosure_top, geom.rule_y);
+    let height = (bottom - top).max(6.0);
+    let gap = 5.0 * u;
+    let seg = (geom.content_w - gap * (chapters.len() - 1) as f32) / chapters.len() as f32;
+    let px = (height * 0.56).min(30.0 * u);
+    let active = chapters
+        .iter()
+        .rposition(|chapter| time + 1e-9 >= chapter.start_sec)
+        .unwrap_or(0);
+    for (index, chapter) in chapters.iter().enumerate() {
+        let x = geom.margin + index as f32 * (seg + gap);
+        let radius = height * 0.22;
+        let is_active = index == active;
+        fill_round_rect(
+            canvas,
+            x,
+            top,
+            seg,
+            height,
+            radius,
+            if is_active { p.fg.rgba(238) } else if index < active { p.fg_muted.rgba(170) } else { p.fg_muted.rgba(64) },
+        );
+        let done = if is_active {
+            ((time - chapter.start_sec) / (chapter.end_sec - chapter.start_sec).max(0.001)) as f32
+        } else if index < active {
+            1.0
+        } else {
+            0.0
+        }
+        .clamp(0.0, 1.0);
+        // A thin accent rail along the bottom shows progress inside the pill.
+        let rail = (height * 0.14).max(2.0);
+        fill_rect_rgba(canvas, x + radius, top + height - rail - radius * 0.5, seg - radius * 2.0, rail, p.accent.rgba(70));
+        if done > 0.0 {
+            fill_rect_rgba(
+                canvas,
+                x + radius,
+                top + height - rail - radius * 0.5,
+                ((seg - radius * 2.0) * done).max(2.0),
+                rail,
+                p.accent.rgba(255),
+            );
+        }
+        if is_active {
+            let title: String = chapter.title.chars().take(6).collect();
+            let tw = engine.measure(&title, Weight::Bold, px, 0.0);
+            if tw + 16.0 * u <= seg {
+                engine.draw_line(
+                    canvas,
+                    &title,
+                    Weight::Bold,
+                    px,
+                    x + (seg - tw) * 0.5,
+                    top + (height - px) * 0.5 + px * crate::text::BASELINE_RATIO,
+                    p.bg_mid,
+                    0.0,
+                    1.0,
+                );
+            }
+        }
     }
 }
 
